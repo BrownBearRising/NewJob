@@ -1,7 +1,7 @@
 # Bewerbungs-Manager – Projektplan (v0.2, Entwurf)
 
 > Status: Entwurf zum gemeinsamen Durchgehen. Offene Entscheidungen sind mit **[ENTSCHEIDUNG]** markiert.
-> Recherche-Grundlage: siehe `RESEARCH.md`.
+> Recherche-Grundlage: siehe `RESEARCH.md`. **Priorität: Job-Radar (frische, passende Jobs) → siehe `JOBRADAR.md`.**
 
 ## 0. Getroffene Entscheidungen (Stand 2026-12-01)
 
@@ -126,7 +126,8 @@
 | **0 – Klärung** | Grundentscheidungen (erledigt, s. Abschnitt 0); offen: Pages-Plan/Hosting, Rollen/Region, Lebenslauf | Dieses Dokument final |
 | **1 – Fundament** | Vite+TS-Setup, Dexie, Routing, mobiles Layout, Deploy, Export/Import, **Spike Sync (GitHub-API)** | Leere App live, Sync-Machbarkeit geklärt |
 | **2 – Tracker (MVP)** | Jobs & Bewerbungen, Kanban/Tabelle, Statuslogik, Erinnerungen, Dashboard, **Kontakte/Netzwerk**, Verschlüsselter Sync | Nutzbar auf Handy + Desktop |
-| **3 – Jobfindung** | Suchprofil, Quellen-Hub, Schnellerfassung, Score, Gap-Analyse, ggf. BA-API | Bessere Trefferquote |
+| **2b – Job-Radar (Priorität)** | Etappen R0–R2 aus `JOBRADAR.md`: Spikes, Actions-Cron im Daten-Repo, BA + Arbeitnow, Inbox-Ansicht, Zielfirmen-Feeds | Täglich frische, bewertete Treffer |
+| **3 – Jobfindung (Rest)** | Suchprofil, Quellen-Hub, Schnellerfassung, Score, Gap-Analyse, ggf. BA-API | Bessere Trefferquote |
 | **4 – Dokumente** | Master-CV, Varianten, Templates, Anschreiben-Editor, PDF-Export, Pre-Flight-Checks | Perfekte Unterlagen |
 | **5 – KI (optional)** | Entwurf/Optimierung mit eigenem Key, Guardrails | Schneller + besser |
 | **6 – Interview & Analytics** | Vorbereitung, E-Mail-Vorlagen, Statistiken | Abschluss-Qualität |
