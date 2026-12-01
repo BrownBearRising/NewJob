@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.env*
+# Persönliche Daten gehören NIE ins Repo
+exports/
+*.nj-backup.json
