@@ -8,13 +8,15 @@
 | Thema | Entscheidung |
 |---|---|
 | Sprache | Hauptsächlich Deutsch (UI + Unterlagen); EN-Struktur vorbereitet |
-| Repo | **Privat** (siehe Hinweis unten) |
+| Repo | **Öffentlich** (nur generischer Code, nie persönliche Daten); Daten-Repo für Sync bleibt **privat**. Passwort-Schutz = **App-Sperre mit Verschlüsselung** (s. unten) |
 | KI | **Ja**, optional, eigener API-Key (BYOK), Anthropic zuerst; Ollama später möglich |
 | Geräte | Desktop **und** Handy → **Sync nötig** |
 | Rollen / Branche / Region | Folgen später (Profil-Daten, beeinflussen die Architektur nicht) |
 | Lebenslauf | Wird später geliefert → Import in den Master-CV (JSON-Resume-Format) |
 
-**Hinweis Privat-Repo + Pages:** GitHub Pages aus privaten Repos erfordert einen bezahlten Plan (Pro/Team/Enterprise). Die veröffentlichte Seite ist ohne Enterprise-Zugriffskontrolle **öffentlich erreichbar**. Deshalb: der App-Code enthält nie persönliche Daten; Daten liegen nur im Browser bzw. verschlüsselt im Sync-Speicher. **[ENTSCHEIDUNG]** Hast du einen bezahlten GitHub-Plan? Sonst Alternative: Repo öffentlich (nur generischer Code) oder Hosting über Cloudflare Pages/Netlify.
+**Passwort-Schutz (App-Sperre):** Ein reines JavaScript-Passwort auf einer statischen Seite versteckt nur die Oberfläche; der Code bleibt öffentlich lesbar und jeder könnte die Sperre umgehen. Echten Schutz bietet nur Verschlüsselung: Die Passphrase leitet per PBKDF2/Argon2 einen Schlüssel ab, der **die lokalen Daten (IndexedDB) und den Sync verschlüsselt**. Ohne Passphrase sind die Daten unlesbar, auch bei gestohlenem Gerät oder Repo-Leak. Zusätzlich: Auto-Sperre nach Inaktivität, `noindex`-Meta, kein Tracking. Die Seite selbst „versteckt“ sich damit nicht – sie zeigt aber keine Daten. Zugriffsschutz für die Seite selbst wäre nur über Cloudflare Access/Netlify-Passwort möglich (**[ENTSCHEIDUNG]**, vermutlich unnötig).
+
+**(Überholt) Hinweis Privat-Repo + Pages:** GitHub Pages aus privaten Repos erfordert einen bezahlten Plan (Pro/Team/Enterprise). Die veröffentlichte Seite ist ohne Enterprise-Zugriffskontrolle **öffentlich erreichbar**. Deshalb: der App-Code enthält nie persönliche Daten; Daten liegen nur im Browser bzw. verschlüsselt im Sync-Speicher. **[ENTSCHEIDUNG]** Hast du einen bezahlten GitHub-Plan? Sonst Alternative: Repo öffentlich (nur generischer Code) oder Hosting über Cloudflare Pages/Netlify.
 
 **Sync-Konzept (Desktop + Handy, ohne eigenes Backend):**
 1. Primär: **zweites privates Daten-Repo** (z. B. `NewJob-data`) als Speicher. Die App liest/schreibt per GitHub-API mit einem *fine-grained Personal Access Token* (nur dieses Repo, nur Contents). Token liegt nur lokal im Browser.
