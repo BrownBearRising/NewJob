@@ -1,6 +1,29 @@
-# Bewerbungs-Manager – Projektplan (v0.1, Entwurf)
+# Bewerbungs-Manager – Projektplan (v0.2, Entwurf)
 
 > Status: Entwurf zum gemeinsamen Durchgehen. Offene Entscheidungen sind mit **[ENTSCHEIDUNG]** markiert.
+> Recherche-Grundlage: siehe `RESEARCH.md`.
+
+## 0. Getroffene Entscheidungen (Stand 2026-12-01)
+
+| Thema | Entscheidung |
+|---|---|
+| Sprache | Hauptsächlich Deutsch (UI + Unterlagen); EN-Struktur vorbereitet |
+| Repo | **Privat** (siehe Hinweis unten) |
+| KI | **Ja**, optional, eigener API-Key (BYOK), Anthropic zuerst; Ollama später möglich |
+| Geräte | Desktop **und** Handy → **Sync nötig** |
+| Rollen / Branche / Region | Folgen später (Profil-Daten, beeinflussen die Architektur nicht) |
+| Lebenslauf | Wird später geliefert → Import in den Master-CV (JSON-Resume-Format) |
+
+**Hinweis Privat-Repo + Pages:** GitHub Pages aus privaten Repos erfordert einen bezahlten Plan (Pro/Team/Enterprise). Die veröffentlichte Seite ist ohne Enterprise-Zugriffskontrolle **öffentlich erreichbar**. Deshalb: der App-Code enthält nie persönliche Daten; Daten liegen nur im Browser bzw. verschlüsselt im Sync-Speicher. **[ENTSCHEIDUNG]** Hast du einen bezahlten GitHub-Plan? Sonst Alternative: Repo öffentlich (nur generischer Code) oder Hosting über Cloudflare Pages/Netlify.
+
+**Sync-Konzept (Desktop + Handy, ohne eigenes Backend):**
+1. Primär: **zweites privates Daten-Repo** (z. B. `NewJob-data`) als Speicher. Die App liest/schreibt per GitHub-API mit einem *fine-grained Personal Access Token* (nur dieses Repo, nur Contents). Token liegt nur lokal im Browser.
+2. Inhalt wird **vor dem Hochladen clientseitig verschlüsselt** (AES-GCM, Passphrase) → selbst bei Repo-Leak unlesbar. Git liefert gratis Versionshistorie/Backup.
+3. Konfliktstrategie: pro Datensatz „letzte Änderung gewinnt“ + Änderungsprotokoll; Merge beim Sync; Warnung bei echten Konflikten.
+4. Fallbacks: verschlüsselte Export-Datei, File System Access API (Chromium) für Cloud-Ordner.
+5. **Spike nötig** (Phase 1): GitHub-API-CORS aus dem Browser, Token-Handhabung auf dem Handy, Größenlimits (Zeugnis-PDFs → ggf. separat/Git-LFS-frei halten, nur Metadaten syncen).
+
+**Konsequenzen aus der Recherche:** Master-CV im JSON-Resume-Schema · Job-Clipper als Bookmarklet · Netzwerk-/Referral-Tracker + Zielfirmenliste als Kernfunktion · Spikes vor riskanten Phasen (BA-API, LanguageTool, Anthropic-Browserzugriff).
 
 ## 1. Ziele
 
@@ -98,9 +121,9 @@
 
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
-| **0 – Klärung** | Zielrolle(n), Branche, Region, Sprache(n), Repo-Sichtbarkeit, KI ja/nein | Dieses Dokument final |
-| **1 – Fundament** | Vite+TS-Setup, Dexie, Routing, Layout, GitHub-Actions-Deploy, Export/Import | Leere App live auf Pages |
-| **2 – Tracker (MVP)** | Jobs & Bewerbungen, Kanban/Tabelle, Statuslogik, Erinnerungen, Dashboard | Nutzbar für den Alltag |
+| **0 – Klärung** | Grundentscheidungen (erledigt, s. Abschnitt 0); offen: Pages-Plan/Hosting, Rollen/Region, Lebenslauf | Dieses Dokument final |
+| **1 – Fundament** | Vite+TS-Setup, Dexie, Routing, mobiles Layout, Deploy, Export/Import, **Spike Sync (GitHub-API)** | Leere App live, Sync-Machbarkeit geklärt |
+| **2 – Tracker (MVP)** | Jobs & Bewerbungen, Kanban/Tabelle, Statuslogik, Erinnerungen, Dashboard, **Kontakte/Netzwerk**, Verschlüsselter Sync | Nutzbar auf Handy + Desktop |
 | **3 – Jobfindung** | Suchprofil, Quellen-Hub, Schnellerfassung, Score, Gap-Analyse, ggf. BA-API | Bessere Trefferquote |
 | **4 – Dokumente** | Master-CV, Varianten, Templates, Anschreiben-Editor, PDF-Export, Pre-Flight-Checks | Perfekte Unterlagen |
 | **5 – KI (optional)** | Entwurf/Optimierung mit eigenem Key, Guardrails | Schneller + besser |
