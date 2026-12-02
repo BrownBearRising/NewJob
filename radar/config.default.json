@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "roles": [
+    { "title": "IT-Projektmanager", "weight": 1,
+      "synonyms": ["IT Projektleiter", "Projektleiter IT", "IT Project Manager", "Technical Project Manager", "Technischer Projektleiter", "Program Manager", "Delivery Manager", "Projektmanager Systemintegration"] },
+    { "title": "Testmanager", "weight": 1,
+      "synonyms": ["Test Manager", "Test Lead", "Testkoordinator", "Testleiter", "Teststrategie", "Test Coordinator", "QA Manager"] },
+    { "title": "Validation Engineer", "weight": 0.9,
+      "synonyms": ["Validierungsingenieur", "Verification and Validation", "V&V Engineer", "Validierung", "System Validation", "Systemvalidierung", "Computer System Validation"] },
+    { "title": "Systemintegrator", "weight": 0.9,
+      "synonyms": ["System Integrator", "Systemintegration", "Integration Engineer", "Integrationsmanager", "Systems Engineer", "Systemingenieur", "Integration Manager"] }
+  ],
+  "skills": {
+    "must": [],
+    "nice": ["Scrum", "SAFe", "PMP", "PRINCE2", "ISTQB", "Jira", "Testautomatisierung", "CI/CD", "ASPICE", "ISO 26262", "V-Modell", "Requirements Engineering"]
+  },
+  "seniority": {},
+  "location": { "city": "München", "radiusKm": 50, "remote": "hybrid" },
+  "salary": { "minEur": 70000, "strict": false },
+  "exclude": {
+    "keywords": ["Praktikum", "Praktikant", "Werkstudent", "Ausbildung", "Duales Studium", "Bachelorarbeit", "Masterarbeit", "Abschlussarbeit"],
+    "companies": [],
+    "staffing": true
+  },
+  "watchlist": [
+    { "name": "BMW Group" }, { "name": "Siemens" }, { "name": "Siemens Mobility" }, { "name": "Infineon" },
+    { "name": "Rohde & Schwarz" }, { "name": "Airbus Defence and Space" }, { "name": "Hensoldt" }, { "name": "MTU Aero Engines" },
+    { "name": "Allianz Technology" }, { "name": "Munich Re" }, { "name": "Giesecke+Devrient" }, { "name": "Knorr-Bremse" },
+    { "name": "TÜV SÜD" }, { "name": "Nokia" }, { "name": "Intel" }, { "name": "Texas Instruments" },
+    { "name": "Celonis" }, { "name": "Personio" }, { "name": "Brainlab" }, { "name": "Sixt" },
+    { "name": "Telefónica Deutschland" }, { "name": "Vodafone" }, { "name": "Siemens Healthineers" }, { "name": "KNDS" }
+  ],
+  "sources": { "arbeitsagentur": true, "arbeitnow": true, "adzuna": false, "companyFeeds": true },
+  "scoring": {
+    "weights": { "title": 30, "skills": 20, "location": 15, "salary": 10, "freshness": 15, "watchlist": 10 },
+    "thresholds": { "show": 40, "top": 70, "push": 80 },
+    "maxAgeDays": 21
+  },
+  "notify": { "inApp": true, "ntfy": { "enabled": false, "topic": "" }, "email": { "enabled": false } },
+  "ai": { "enabled": true, "topN": 15 }
+}

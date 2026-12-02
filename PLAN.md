@@ -1,7 +1,7 @@
 # Bewerbungs-Manager – Projektplan (v0.2, Entwurf)
 
 > Status: Entwurf zum gemeinsamen Durchgehen. Offene Entscheidungen sind mit **[ENTSCHEIDUNG]** markiert.
-> Recherche-Grundlage: siehe `RESEARCH.md`. **Priorität: Job-Radar (frische, passende Jobs) → siehe `JOBRADAR.md`.**
+> Recherche-Grundlage: siehe `RESEARCH.md`. **Priorität: Job-Radar (frische, passende Jobs) → siehe `JOBRADAR.md`.** Lebenslauf-Bewertung & ATS: siehe `CV-GUIDE.md`.
 
 ## 0. Getroffene Entscheidungen (Stand 2026-12-01)
 

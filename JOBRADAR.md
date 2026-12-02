@@ -112,11 +112,18 @@ radar/inbox.json       # aktuelle Treffer inkl. Score + Begründung + Quellensta
 | **R4 – KI & Push** | KI-Zweitbewertung Top-N, ntfy/E-Mail bei Top-Treffern, Digest | Nur noch das Wichtige |
 | **R5 – Erweiterung** | Remote-Feeds, Adzuna, Öffentlicher Dienst, Job-Alert-Mails, Firmensignale | Breitere Abdeckung |
 
-## 9. Was ich von dir brauche (für R1)
+## 9. Festlegungen (Startwerte, alle änderbar)
 
-1. **Zielrollen** (+ Synonyme) und **No-Gos** (Branchen, Firmen, Zeitarbeit?).
-2. **Region/Radius**, Remote ja/nein/teilweise, Pendelgrenze.
-3. **Gehaltsrahmen**, Seniorität.
-4. **Erste 10–30 Zielfirmen** (Namen oder Karriere-URLs, falls bekannt).
-5. **Push-Kanal:** nur In-App, ntfy oder E-Mail?
-6. Einverstanden, dass für die KI-Bewertung **Stellentext + knappe Profilzusammenfassung** (nur Top-N) an Anthropic gehen?
+Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/config.ts`). Später editierbar in der App; die App schreibt `radar/config.json` ins private Daten-Repo.
+
+| Thema | Startwert |
+|---|---|
+| Rollen | IT-Projektmanagement · Testmanagement · Validation · Systemintegration (je mit Synonymen) |
+| Region | München + 50 km, Hybrid erlaubt |
+| Gehalt | ≥ 70.000 € – **weich**: fehlende Angabe wird nicht bestraft, nur bei genannter Unterschreitung |
+| Zielfirmen | 24 Vorschläge (Automotive, Luft-/Raumfahrt/Defence, Halbleiter, Versicherung, Software); Karriere-Feeds werden automatisch erkannt |
+| Push | alle Kanäle vorbereitet (In-App, ntfy, E-Mail), nur ab Score ≥ 80 |
+| KI-Bewertung | ja, nur Top-15 (Stellentext + knappe Profilzusammenfassung) |
+| Ausgeschlossen | Praktikum, Werkstudent, Ausbildung, Abschlussarbeiten, Zeitarbeit |
+
+**Noch offen:** Seniorität, konkrete Muss-Skills, Branchenpräferenz, Firmen-Blacklist.
