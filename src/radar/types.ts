@@ -21,7 +21,11 @@ export interface Job {
   salaryText?: string;
   ref?: string;
   firstPublished?: string; // Erstveröffentlichung laut Quelle (ISO)
-  flags?: string[]; // z. B. Vermittler, Dauerausschreibung // Quell-Referenz (Arbeitsagentur: Referenznummer)
+  flags?: string[]; // z. B. Dauerausschreibung
+  companyType?: string; // Kategorie (companyType.ts)
+  companyTypeWhy?: string;
+  baZeitarbeit?: boolean; // laut Bundesagentur
+  baPav?: boolean; // private Arbeitsvermittlung laut Bundesagentur // Quell-Referenz (Arbeitsagentur: Referenznummer)
   fullText?: boolean; // Beschreibung ist Volltext
   salaryMin?: number;
   salaryMax?: number;

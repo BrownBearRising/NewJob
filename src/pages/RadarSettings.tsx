@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CONFIG, loadRadarConfig, saveRadarConfig } from '../radar/client';
 import { validateConfig, type RadarConfig, type RoleCfg } from '../radar/config';
+import { CATEGORIES, CATEGORY_LABEL, DEFAULT_PREFS, type Category } from '../radar/companyType';
 import { loadConfig } from '../sync';
 
 const csv = (a: string[]) => a.join(', ');
@@ -103,6 +104,25 @@ export function RadarSettings() {
         <label>Firmen-Blacklist<input value={csv(cfg.exclude.companies)} onInput={(e) => up((c) => (c.exclude.companies = unCsv(val(e))))} /></label>
         <label class="inline"><input type="checkbox" checked={!!cfg.exclude.intermediaries} onChange={(e) => up((c) => (c.exclude.intermediaries = (e.target as HTMLInputElement).checked))} /> Vermittler/Dienstleister ausblenden (sonst nur markiert)</label>
         <label class="inline"><input type="checkbox" checked={cfg.exclude.staffing} onChange={(e) => up((c) => (c.exclude.staffing = (e.target as HTMLInputElement).checked))} /> Zeitarbeit ausschließen</label>
+      </div>
+
+      <div class="card">
+        <h2>Firmentypen</h2>
+        <p class="muted">Punkte werden zum Score addiert (negativ = Abzug). „Ausblenden“ entfernt den Typ ganz. Erkennung: eigene Zuordnung, Merkmale der Bundesagentur (Zeitarbeit/private Vermittlung), Firmenlisten, Anzeigentext.</p>
+        {CATEGORIES.map((c) => {
+          const prefs = { ...DEFAULT_PREFS, ...cfg.companies };
+          return (
+            <div class="row">
+              <span style="flex:1">{CATEGORY_LABEL[c]}</span>
+              <input type="number" style="width:80px" value={prefs.bonus[c] ?? 0} onInput={(e) => up((x) => { const p = { ...DEFAULT_PREFS, ...x.companies }; x.companies = { ...p, bonus: { ...p.bonus, [c]: +val(e) } }; })} />
+              <label class="inline"><input type="checkbox" checked={prefs.exclude.includes(c)} onChange={(e) => up((x) => { const p = { ...DEFAULT_PREFS, ...x.companies }; const on = (e.target as HTMLInputElement).checked; x.companies = { ...p, exclude: on ? [...new Set([...p.exclude, c])] : p.exclude.filter((y) => y !== c) }; })} /> ausblenden</label>
+            </div>
+          );
+        })}
+        <label>Eigene Zuordnungen (eine pro Zeile: „Firma = typ“, Typen: {CATEGORIES.join(', ')})
+          <textarea rows={4} key={sha ?? 'default'} defaultValue={Object.entries({ ...DEFAULT_PREFS, ...cfg.companies }.overrides).map(([k, v]) => `${k} = ${v}`).join('\n')}
+            onBlur={(e) => up((x) => { const p = { ...DEFAULT_PREFS, ...x.companies }; const o: Record<string, Category> = {}; for (const l of val(e).split('\n')) { const [k, v] = l.split('=').map((y) => y.trim()); if (k && (CATEGORIES as readonly string[]).includes(v)) o[k] = v as Category; } x.companies = { ...p, overrides: o }; })} />
+        </label>
       </div>
 
       <div class="card">

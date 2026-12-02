@@ -1,14 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { RadarConfig } from './config';
+import { CATEGORY_LABEL, classify, DEFAULT_PREFS, type Category } from './companyType';
 import { distanceKm, isForeign } from './geo';
 import { norm, squash } from './text';
 import type { Job } from './types';
 
-const STAFFING = ['adecco', 'randstad', 'manpower', 'persona service', 'orizon', 'tempton', 'gi group', 'amadeus fire', 'zeitarbeit', 'arbeitnehmerüberlassung', 'personaldienstleister', 'personaldienstleistung', 'dis ag', 'puro'];
-// Personalvermittler und Engineering-/IT-Dienstleister (Arbeitnehmerüberlassung oder Projektgeschäft beim Kunden)
-export const INTERMEDIARIES = ['hays', 'brunel', 'akkodis', 'alten', 'constaff', 'blu professionals', 'da vinci engineering', 'bertrandt', 'ferchau', 'gulp', 'etengo', 'solcom', 'michael page', 'robert half', 'experis', 'modis', 'amadeus fire', 'yacht', 'expleo', 'edag', 'iav', 'segula', 'assystem', 'capgemini engineering', 'emagine', 'freelancermap', 'westhouse', 'computer futures', 'progressive recruitment'];
-const INTERMEDIARY_RE = /recruit|personalberatung|personalvermittlung|headhunt|executive search|personaldienst/i;
-export const isIntermediary = (company: string) => INTERMEDIARY_RE.test(company) || INTERMEDIARIES.some((x) => ` ${norm(company)} `.includes(` ${norm(x)} `));
 const LONG_RUNNING_DAYS = 90;
 
 const REMOTE_RE = /\b(remote|home\s?office|mobiles arbeiten|work from home)\b/i;
@@ -82,13 +78,16 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
   if (ageDays > cfg.scoring.maxAgeDays) return drop('zu alt');
   if (cfg.exclude.keywords.some((k) => has(j.title, k))) return drop('Ausschluss-Stichwort im Titel');
   if (cfg.exclude.companies.some((c) => has(j.company, c))) return drop('Firma ausgeschlossen');
-  if (cfg.exclude.staffing && STAFFING.some((s) => has(j.company, s) || has(j.description.slice(0, 600), s))) return drop('Zeitarbeit');
 
   const flags: string[] = [];
-  if (isIntermediary(j.company)) {
-    if (cfg.exclude.intermediaries) return drop('Vermittler/Dienstleister');
-    flags.push('Vermittler/Dienstleister');
-  }
+  const prefs = { ...DEFAULT_PREFS, ...cfg.companies };
+  const ct = classify(j.company, j.description, { overrides: prefs.overrides, baZeitarbeit: j.baZeitarbeit, baPav: j.baPav });
+  j.companyType = ct.cat;
+  j.companyTypeWhy = ct.why;
+  const excluded = new Set<Category>(prefs.exclude);
+  if (cfg.exclude.staffing) excluded.add('zeitarbeit'); // ältere Konfigurationen
+  if (cfg.exclude.intermediaries) (['dienstleister', 'vermittler'] as Category[]).forEach((c) => excluded.add(c));
+  if (excluded.has(ct.cat)) return drop(CATEGORY_LABEL[ct.cat]);
   const firstAge = j.firstPublished ? Math.floor((now - Date.parse(j.firstPublished)) / 86400_000) : undefined;
   if (firstAge !== undefined && firstAge > LONG_RUNNING_DAYS) flags.push(`Dauerausschreibung (seit ${firstAge} Tagen)`);
 
@@ -135,11 +134,17 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
 
   add(`Frische ${Math.max(0, Math.round(ageDays))} d`, w.freshness, Math.max(0, 1 - ageDays / cfg.scoring.maxAgeDays));
   if (cfg.watchlist.some((c) => has(j.company, c.name))) add('Zielfirma', w.watchlist, 1);
+  const bonus = prefs.bonus[ct.cat] ?? 0;
+  if (bonus) {
+    score += bonus;
+    reasons.push(`${bonus > 0 ? '+' : '−'}${Math.abs(bonus)} ${CATEGORY_LABEL[ct.cat]}`);
+  }
   if (firstAge !== undefined && firstAge > LONG_RUNNING_DAYS) {
     score -= 5;
     reasons.push('−5 Dauerausschreibung');
   }
 
+  score = Math.max(0, Math.min(100, score));
   return { keep: score >= cfg.scoring.thresholds.show, drop: score < cfg.scoring.thresholds.show ? 'Score zu niedrig' : undefined, score, reasons, distanceKm: dist, flags };
 }
 

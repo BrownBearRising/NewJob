@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useDocs } from '../hooks';
-import { loadInbox } from '../radar/client';
+import { loadInbox, loadRadarConfig, saveRadarConfig } from '../radar/client';
+import { CATEGORIES, CATEGORY_LABEL, DEFAULT_PREFS, type Category } from '../radar/companyType';
 import type { Inbox as InboxData, Job as RJob } from '../radar/types';
 import { save } from '../store';
 import { loadConfig, triggerRadar } from '../sync';
@@ -23,7 +24,29 @@ export function Inbox() {
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState<'neu' | 'alle' | 'gemerkt' | 'verworfen'>('neu');
   const [minScore, setMinScore] = useState(0);
-  const [directOnly, setDirectOnly] = useState(false);
+  const [cats, setCats] = useState<Set<Category>>(new Set(CATEGORIES));
+  const BIG: Category[] = ['oem', 'konzern', 'zulieferer'];
+  const onlyBig = cats.size === BIG.length && BIG.every((c) => cats.has(c));
+  const toggleCat = (c: Category) => {
+    const n = new Set(cats);
+    if (n.has(c)) n.delete(c);
+    else n.add(c);
+    setCats(n);
+  };
+  const reclassify = async (j: RJob, cat: Category) => {
+    try {
+      const c = await loadConfig();
+      if (!c) return;
+      const r = await loadRadarConfig(c);
+      const prefs = { ...DEFAULT_PREFS, ...r.cfg.companies };
+      r.cfg.companies = { ...prefs, overrides: { ...prefs.overrides, [j.company.replace(/\s+(gmbh|ag|se|kg|co\.?|& co\.? kg|nl .*)$/i, '').trim()]: cat } };
+      await saveRadarConfig(c, r.cfg, r.sha);
+      setData((d) => d && { ...d, jobs: d.jobs.map((x) => (x.company === j.company ? { ...x, companyType: cat, companyTypeWhy: 'eigene Zuordnung' } : x)) });
+      setMsg(`„${j.company}“ ist jetzt ${CATEGORY_LABEL[cat]}. Der Score passt sich beim nächsten Radar-Lauf an.`);
+    } catch (e) {
+      setMsg('Fehler: ' + (e as Error).message);
+    }
+  };
   const triage = useDocs<Triage>('triage');
   const byId = useMemo(() => new Map(triage.map((t) => [t.jobId, t])), [triage]);
 
@@ -67,7 +90,7 @@ export function Inbox() {
   const shown = (data?.jobs ?? []).filter((j) => {
     const t = byId.get(j.id)?.state;
     if ((j.combined ?? j.score ?? 0) < minScore) return false;
-    if (directOnly && j.flags?.includes('Vermittler/Dienstleister')) return false;
+    if (j.companyType && !cats.has(j.companyType as Category)) return false;
     if (filter === 'gemerkt') return t === 'merken';
     if (filter === 'verworfen') return t === 'verworfen';
     if (t === 'verworfen' || t === 'beworben') return false;
@@ -94,8 +117,13 @@ export function Inbox() {
             {(['neu', 'alle', 'gemerkt', 'verworfen'] as const).map((f) => (
               <button class={filter === f ? '' : 'ghost'} onClick={() => setFilter(f)}>{f}</button>
             ))}
-            <label class="inline"><input type="checkbox" checked={directOnly} onChange={(e) => setDirectOnly((e.target as HTMLInputElement).checked)} /> nur Direktarbeitgeber</label>
             <label class="inline">Min. Score <input type="number" min="0" max="100" value={minScore} onInput={(e) => setMinScore(+(e.target as HTMLInputElement).value)} style="width:70px" /></label>
+          </div>
+          <div class="row" style="margin-bottom:12px">
+            <button class={onlyBig ? '' : 'ghost'} onClick={() => setCats(new Set(onlyBig ? CATEGORIES : BIG))}>🏢 nur OEM, Konzerne, Zulieferer</button>
+            {CATEGORIES.map((c) => (
+              <label class={'inline chip cat-' + c}><input type="checkbox" checked={cats.has(c)} onChange={() => toggleCat(c)} /> {CATEGORY_LABEL[c]} ({(data.jobs ?? []).filter((j) => j.companyType === c).length})</label>
+            ))}
           </div>
           <ul class="list">
             {shown.map((j) => {
@@ -110,6 +138,14 @@ export function Inbox() {
                     {j.company} · {j.location || 'Ort ?'} · {age(j.publishedAt)} · {j.source}
                     {j.isNew && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
                   </div>
+                  {j.companyType && (
+                    <div class="row">
+                      <span class={'chip cat-' + j.companyType} title={j.companyTypeWhy}>{CATEGORY_LABEL[j.companyType as Category] ?? j.companyType}</span>
+                      <select class="mini" value={j.companyType} title="Firmentyp korrigieren" onChange={(e) => reclassify(j, (e.target as HTMLSelectElement).value as Category)}>
+                        {CATEGORIES.map((c) => <option value={c}>{CATEGORY_LABEL[c]}</option>)}
+                      </select>
+                    </div>
+                  )}
                   {j.flags?.length ? <div class="row">{j.flags.map((f) => <span class="chip">⚠ {f}</span>)}</div> : null}
                   {j.ai && (
                     <div class="ai">

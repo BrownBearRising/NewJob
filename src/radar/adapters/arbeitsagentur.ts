@@ -48,26 +48,46 @@ export function mapArbeitsagentur(i: BaItem, now = new Date().toISOString()): Jo
   };
 }
 
+async function search(fetcher: Fetcher, params: Record<string, string>): Promise<{ items: BaItem[]; max: number }> {
+  const r = await fetcher(`${BASE}?${new URLSearchParams(params)}`, { headers: { 'X-API-Key': 'jobboerse-jobsuche', 'User-Agent': UA } });
+  if (!r.ok) throw new Error(`Arbeitsagentur HTTP ${r.status}`);
+  const j = (await r.json()) as { ergebnisliste?: BaItem[]; maxErgebnisse?: number }; // ohne Treffer fehlt ergebnisliste
+  return { items: j.ergebnisliste ?? [], max: j.maxErgebnisse ?? 0 };
+}
+
+/**
+ * Sucht je Begriff; zusätzlich mit den offiziellen Filtern „ohne Zeitarbeit“ und „ohne private Vermittlung“.
+ * Was im Filter-Ergebnis fehlt, ist laut Bundesagentur Zeitarbeit bzw. private Vermittlung (nur wenn alle Treffer auf eine Seite passen).
+ */
 export async function fetchArbeitsagentur(
   fetcher: Fetcher,
-  opts: { terms: string[]; city: string; radiusKm: number; maxAgeDays: number; size?: number },
+  opts: { terms: string[]; city: string; radiusKm: number; maxAgeDays: number; size?: number; delayMs?: number },
 ): Promise<Job[]> {
   const out: Job[] = [];
+  const size = opts.size ?? 100;
+  const pause = () => new Promise((res) => setTimeout(res, opts.delayMs ?? 700));
   for (const was of opts.terms) {
-    const q = new URLSearchParams({
-      angebotsart: '1',
-      was,
-      wo: opts.city,
-      umkreis: String(opts.radiusKm),
-      veroeffentlichtseit: String(Math.min(opts.maxAgeDays, 100)),
-      size: String(opts.size ?? 100),
-      page: '1',
-    });
-    const r = await fetcher(`${BASE}?${q}`, { headers: { 'X-API-Key': 'jobboerse-jobsuche', 'User-Agent': UA } });
-    if (!r.ok) throw new Error(`Arbeitsagentur HTTP ${r.status}`);
-    const j = (await r.json()) as { ergebnisliste?: BaItem[] }; // ohne Treffer fehlt das Feld
-    out.push(...(j.ergebnisliste ?? []).map((i) => mapArbeitsagentur(i)));
-    await new Promise((res) => setTimeout(res, 1000));
+    const base = { angebotsart: '1', was, wo: opts.city, umkreis: String(opts.radiusKm), veroeffentlichtseit: String(Math.min(opts.maxAgeDays, 100)), size: String(size), page: '1' };
+    const all = await search(fetcher, base);
+    await pause();
+    let za: Set<string> | undefined;
+    let pav: Set<string> | undefined;
+    if (all.items.length && all.max <= size) {
+      const noZa = await search(fetcher, { ...base, zeitarbeit: 'false' });
+      await pause();
+      const noPav = await search(fetcher, { ...base, pav: 'false' });
+      await pause();
+      const a = new Set(noZa.items.map((i) => i.referenznummer));
+      const b = new Set(noPav.items.map((i) => i.referenznummer));
+      za = new Set(all.items.map((i) => i.referenznummer).filter((r) => !a.has(r)));
+      pav = new Set(all.items.map((i) => i.referenznummer).filter((r) => !b.has(r)));
+    }
+    for (const i of all.items) {
+      const j = mapArbeitsagentur(i);
+      if (za?.has(i.referenznummer)) j.baZeitarbeit = true;
+      if (pav?.has(i.referenznummer)) j.baPav = true;
+      out.push(j);
+    }
   }
   return out;
 }

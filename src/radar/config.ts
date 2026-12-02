@@ -9,7 +9,10 @@ export interface WatchCompany {
   careerUrl?: string;
   ats?: string; // (reserviert) wird sonst automatisch erkannt
 }
+import type { CompanyPrefs } from './companyType';
+
 export interface RadarConfig {
+  companies?: CompanyPrefs;
   version: 1;
   roles: RoleCfg[];
   skills: { must: string[]; nice: string[] };
