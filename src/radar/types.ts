@@ -19,7 +19,9 @@ export interface Job {
   publishedAt: string; // ISO
   firstSeen: string; // ISO
   salaryText?: string;
-  ref?: string; // Quell-Referenz (Arbeitsagentur: Referenznummer)
+  ref?: string;
+  firstPublished?: string; // Erstveröffentlichung laut Quelle (ISO)
+  flags?: string[]; // z. B. Vermittler, Dauerausschreibung // Quell-Referenz (Arbeitsagentur: Referenznummer)
   fullText?: boolean; // Beschreibung ist Volltext
   salaryMin?: number;
   salaryMax?: number;

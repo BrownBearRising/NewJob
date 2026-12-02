@@ -64,3 +64,7 @@ code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
 .l-sender { font-size: 10pt; } .l-addr { margin: 18px 0 !important; min-height: 4.5em; } .l-date { text-align: right; } .l-subj { margin-top: 14px !important; }
 .l-par { text-align: left; hyphens: auto; } .l-close { margin-top: 16px !important; }
 @media print { .page-break { break-before: page; } .letter-sheet { padding: 0; } }
+
+.chip { background: var(--line); border-radius: 999px; padding: 1px 8px; font-size: .8rem; }
+
+.sync-error { color: var(--err); }

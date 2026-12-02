@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
-import { hasVault, isUnlocked, lock, onChange } from './store';
+import { hasVault, isUnlocked, lock as lockNow, onChange } from './store';
+import { onSyncState, startAutoSync, stopAutoSync, type SyncState } from './autosync';
+
+const lock = () => void stopAutoSync().finally(lockNow);
 import { useRoute } from './router';
 import { LockScreen } from './pages/LockScreen';
 import { Dashboard } from './pages/Dashboard';
@@ -16,6 +19,11 @@ export function App() {
   const [unlocked, setUnlocked] = useState(isUnlocked());
   const [vault, setVault] = useState<boolean | null>(null);
   const route = useRoute();
+  const [sync, setSync] = useState<SyncState>({ status: 'off' });
+  useEffect(() => onSyncState(setSync), []);
+  useEffect(() => {
+    if (unlocked) void startAutoSync();
+  }, [unlocked]);
 
   useEffect(() => {
     const sync = () => setUnlocked(isUnlocked());
@@ -57,7 +65,14 @@ export function App() {
     <div class="shell">
       <header class="top no-print">
         <strong>Bewerbungs-Manager</strong>
-        <button class="ghost" onClick={lock} aria-label="Sperren">🔒 Sperren</button>
+        <span class="row" style="gap:8px">
+          {sync.status !== 'off' && (
+            <span class={'muted sync-' + sync.status} title={sync.error ?? ''}>
+              {sync.status === 'syncing' ? '☁ …' : sync.status === 'error' ? '⚠ Sync' : sync.status === 'ok' ? `☁ ${new Date(sync.at!).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : '☁'}
+            </span>
+          )}
+          <button class="ghost" onClick={lock} aria-label="Sperren">🔒 Sperren</button>
+        </span>
       </header>
       <main>
         {route === '/' && <Dashboard />}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { exportBundle, importBundle } from '../store';
 import { loadConfig, saveConfig, syncNow, testConnection, type SyncConfig } from '../sync';
+import { startAutoSync } from '../autosync';
 
 export function Settings() {
   const [cfg, setCfg] = useState<SyncConfig>({ owner: '', repo: '', token: '', path: '' });
@@ -51,15 +52,15 @@ export function Settings() {
         <h2>Sync (privates GitHub-Daten-Repo)</h2>
         <p class="muted">
           Eigenes <b>privates</b> Repo anlegen, Fine-grained Token (nur dieses Repo, „Contents: Read and write“) erzeugen.
-          Das Token wird verschlüsselt auf diesem Gerät gespeichert.
+          Das Token wird verschlüsselt auf diesem Gerät gespeichert. Danach synchronisiert die App automatisch (beim Öffnen, nach Änderungen, beim Sperren); Status oben rechts.
         </p>
         <label>Besitzer<input value={cfg.owner} onInput={set('owner')} placeholder="BrownBearRising" /></label>
         <label>Repo<input value={cfg.repo} onInput={set('repo')} placeholder="NewJob-data" /></label>
         <label>Token<input type="password" value={cfg.token} onInput={set('token')} autocomplete="off" /></label>
         <div class="row">
-          <button class="ghost" onClick={() => run(async () => (await saveConfig(cfg), 'Gespeichert.'))}>Speichern</button>
+          <button class="ghost" onClick={() => run(async () => (await saveConfig(cfg), await startAutoSync(), 'Gespeichert. Automatischer Sync ist aktiv.'))}>Speichern</button>
           <button class="ghost" onClick={() => run(() => testConnection(cfg))}>Verbindung testen</button>
-          <button onClick={() => run(async () => { await saveConfig(cfg); const r = await syncNow(cfg); return `Sync fertig: ${r.pulled} empfangen${r.pushed ? ', Stand hochgeladen' : ', nichts zu senden'}.`; })}>Jetzt synchronisieren</button>
+          <button onClick={() => run(async () => { await saveConfig(cfg); const r = await syncNow(cfg); void startAutoSync(); return `Sync fertig: ${r.pulled} empfangen${r.pushed ? ', Stand hochgeladen' : ', nichts zu senden'}.`; })}>Jetzt synchronisieren</button>
         </div>
       </div>
       {msg && <p role="status" class={msg.startsWith('Fehler') ? 'error' : 'muted'}>{msg}</p>}

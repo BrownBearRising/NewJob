@@ -23,6 +23,7 @@ export function Inbox() {
   const [msg, setMsg] = useState('');
   const [filter, setFilter] = useState<'neu' | 'alle' | 'gemerkt' | 'verworfen'>('neu');
   const [minScore, setMinScore] = useState(0);
+  const [directOnly, setDirectOnly] = useState(false);
   const triage = useDocs<Triage>('triage');
   const byId = useMemo(() => new Map(triage.map((t) => [t.jobId, t])), [triage]);
 
@@ -65,7 +66,8 @@ export function Inbox() {
 
   const shown = (data?.jobs ?? []).filter((j) => {
     const t = byId.get(j.id)?.state;
-    if ((j.score ?? 0) < minScore) return false;
+    if ((j.combined ?? j.score ?? 0) < minScore) return false;
+    if (directOnly && j.flags?.includes('Vermittler/Dienstleister')) return false;
     if (filter === 'gemerkt') return t === 'merken';
     if (filter === 'verworfen') return t === 'verworfen';
     if (t === 'verworfen' || t === 'beworben') return false;
@@ -92,6 +94,7 @@ export function Inbox() {
             {(['neu', 'alle', 'gemerkt', 'verworfen'] as const).map((f) => (
               <button class={filter === f ? '' : 'ghost'} onClick={() => setFilter(f)}>{f}</button>
             ))}
+            <label class="inline"><input type="checkbox" checked={directOnly} onChange={(e) => setDirectOnly((e.target as HTMLInputElement).checked)} /> nur Direktarbeitgeber</label>
             <label class="inline">Min. Score <input type="number" min="0" max="100" value={minScore} onInput={(e) => setMinScore(+(e.target as HTMLInputElement).value)} style="width:70px" /></label>
           </div>
           <ul class="list">
@@ -107,6 +110,7 @@ export function Inbox() {
                     {j.company} · {j.location || 'Ort ?'} · {age(j.publishedAt)} · {j.source}
                     {j.isNew && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
                   </div>
+                  {j.flags?.length ? <div class="row">{j.flags.map((f) => <span class="chip">⚠ {f}</span>)}</div> : null}
                   {j.ai && (
                     <div class="ai">
                       <b>KI {j.ai.fit}</b> · {j.ai.recommendation} – {j.ai.summary}

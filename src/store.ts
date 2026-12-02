@@ -130,6 +130,6 @@ export async function importBundle(b: Bundle): Promise<{ merged: number; adopted
   const local = new Map((await db.records.toArray()).map((r) => [r.id, r]));
   const take = mergeRows(local, b.rows);
   await db.records.bulkPut(take);
-  emit();
+  if (take.length || adopted) emit(); // kein Ereignis ohne Änderung → keine Sync-Endlosschleife
   return { merged: take.length, adoptedVault: adopted };
 }

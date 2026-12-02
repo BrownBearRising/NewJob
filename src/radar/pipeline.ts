@@ -5,6 +5,12 @@ import { norm, squash } from './text';
 import type { Job } from './types';
 
 const STAFFING = ['adecco', 'randstad', 'manpower', 'persona service', 'orizon', 'tempton', 'gi group', 'amadeus fire', 'zeitarbeit', 'arbeitnehmerüberlassung', 'personaldienstleister', 'personaldienstleistung', 'dis ag', 'puro'];
+// Personalvermittler und Engineering-/IT-Dienstleister (Arbeitnehmerüberlassung oder Projektgeschäft beim Kunden)
+export const INTERMEDIARIES = ['hays', 'brunel', 'akkodis', 'alten', 'constaff', 'blu professionals', 'da vinci engineering', 'bertrandt', 'ferchau', 'gulp', 'etengo', 'solcom', 'michael page', 'robert half', 'experis', 'modis', 'amadeus fire', 'yacht', 'expleo', 'edag', 'iav', 'segula', 'assystem', 'capgemini engineering', 'emagine', 'freelancermap', 'westhouse', 'computer futures', 'progressive recruitment'];
+const INTERMEDIARY_RE = /recruit|personalberatung|personalvermittlung|headhunt|executive search|personaldienst/i;
+export const isIntermediary = (company: string) => INTERMEDIARY_RE.test(company) || INTERMEDIARIES.some((x) => ` ${norm(company)} `.includes(` ${norm(x)} `));
+const LONG_RUNNING_DAYS = 90;
+
 const REMOTE_RE = /\b(remote|home\s?office|mobiles arbeiten|work from home)\b/i;
 
 export const jobId = (j: Pick<Job, 'company' | 'title' | 'location'>): string =>
@@ -59,6 +65,7 @@ export function parseSalaryMax(text: string): number | undefined {
 
 export interface Verdict {
   keep: boolean;
+  flags?: string[];
   drop?: string;
   score: number;
   reasons: string[];
@@ -76,6 +83,14 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
   if (cfg.exclude.keywords.some((k) => has(j.title, k))) return drop('Ausschluss-Stichwort im Titel');
   if (cfg.exclude.companies.some((c) => has(j.company, c))) return drop('Firma ausgeschlossen');
   if (cfg.exclude.staffing && STAFFING.some((s) => has(j.company, s) || has(j.description.slice(0, 600), s))) return drop('Zeitarbeit');
+
+  const flags: string[] = [];
+  if (isIntermediary(j.company)) {
+    if (cfg.exclude.intermediaries) return drop('Vermittler/Dienstleister');
+    flags.push('Vermittler/Dienstleister');
+  }
+  const firstAge = j.firstPublished ? Math.floor((now - Date.parse(j.firstPublished)) / 86400_000) : undefined;
+  if (firstAge !== undefined && firstAge > LONG_RUNNING_DAYS) flags.push(`Dauerausschreibung (seit ${firstAge} Tagen)`);
 
   const tm = titleMatch(j.title, cfg);
   const descTm = tm.weight === 0 ? titleMatch(j.description.slice(0, 400), cfg) : tm;
@@ -120,8 +135,12 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
 
   add(`Frische ${Math.max(0, Math.round(ageDays))} d`, w.freshness, Math.max(0, 1 - ageDays / cfg.scoring.maxAgeDays));
   if (cfg.watchlist.some((c) => has(j.company, c.name))) add('Zielfirma', w.watchlist, 1);
+  if (firstAge !== undefined && firstAge > LONG_RUNNING_DAYS) {
+    score -= 5;
+    reasons.push('−5 Dauerausschreibung');
+  }
 
-  return { keep: score >= cfg.scoring.thresholds.show, drop: score < cfg.scoring.thresholds.show ? 'Score zu niedrig' : undefined, score, reasons, distanceKm: dist };
+  return { keep: score >= cfg.scoring.thresholds.show, drop: score < cfg.scoring.thresholds.show ? 'Score zu niedrig' : undefined, score, reasons, distanceKm: dist, flags };
 }
 
 export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>, nowIso = new Date().toISOString()): { jobs: Job[]; seen: Record<string, string> } {
@@ -133,7 +152,7 @@ export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>
     j.isNew = !seen[j.id];
     j.firstSeen = seen[j.id] ?? nowIso;
     nextSeen[j.id] = j.firstSeen;
-    Object.assign(j, { score: v.score, reasons: v.reasons, distanceKm: v.distanceKm });
+    Object.assign(j, { score: v.score, reasons: v.reasons, distanceKm: v.distanceKm, flags: v.flags?.length ? v.flags : undefined });
     out.push(j);
   }
   out.sort((a, b) => (b.score! - a.score!) || b.publishedAt.localeCompare(a.publishedAt));

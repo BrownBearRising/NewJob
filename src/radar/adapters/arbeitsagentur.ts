@@ -40,6 +40,7 @@ export function mapArbeitsagentur(i: BaItem, now = new Date().toISOString()): Jo
     publishedAt: pub ? new Date(pub).toISOString() : now,
     firstSeen: now,
     ref: i.referenznummer,
+    firstPublished: i.datumErsteVeroeffentlichung ? new Date(i.datumErsteVeroeffentlichung).toISOString() : undefined,
     distanceKm: i.entfernung,
     salaryMin: gv,
     salaryMax: gb,

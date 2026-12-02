@@ -50,6 +50,15 @@ export function RadarSettings() {
     }
   };
 
+  const testPush = async () => {
+    try {
+      const r = await fetch(`${(cfg.notify.ntfy.server || 'https://ntfy.sh').replace(/\/+$/, '')}/${encodeURIComponent(cfg.notify.ntfy.topic.trim())}`, { method: 'POST', body: 'Test vom Bewerbungs-Manager – Push funktioniert.' });
+      setMsg(r.ok ? 'Test-Push gesendet – kommt er auf dem Handy an?' : `Fehler: ntfy HTTP ${r.status}`);
+    } catch (e) {
+      setMsg('Fehler: ' + (e as Error).message);
+    }
+  };
+
   if (!hasSync) return <section><h1>Radar</h1><p class="muted">Bitte zuerst Sync (GitHub-Daten-Repo) in den <a href="#/settings">Einstellungen</a> einrichten.</p></section>;
 
   return (
@@ -92,6 +101,7 @@ export function RadarSettings() {
         <label>Nice-to-have (Komma)<input value={csv(cfg.skills.nice)} onInput={(e) => up((c) => (c.skills.nice = unCsv(val(e))))} /></label>
         <label>Ausschluss-Stichworte im Titel<input value={csv(cfg.exclude.keywords)} onInput={(e) => up((c) => (c.exclude.keywords = unCsv(val(e))))} /></label>
         <label>Firmen-Blacklist<input value={csv(cfg.exclude.companies)} onInput={(e) => up((c) => (c.exclude.companies = unCsv(val(e))))} /></label>
+        <label class="inline"><input type="checkbox" checked={!!cfg.exclude.intermediaries} onChange={(e) => up((c) => (c.exclude.intermediaries = (e.target as HTMLInputElement).checked))} /> Vermittler/Dienstleister ausblenden (sonst nur markiert)</label>
         <label class="inline"><input type="checkbox" checked={cfg.exclude.staffing} onChange={(e) => up((c) => (c.exclude.staffing = (e.target as HTMLInputElement).checked))} /> Zeitarbeit ausschließen</label>
       </div>
 
@@ -123,7 +133,12 @@ export function RadarSettings() {
           <label class="inline"><input type="checkbox" checked={cfg.sources[k]} onChange={(e) => up((c) => (c.sources[k] = (e.target as HTMLInputElement).checked))} /> {k}</label>
         ))}
         <label class="inline"><input type="checkbox" checked={cfg.notify.ntfy.enabled} onChange={(e) => up((c) => (c.notify.ntfy.enabled = (e.target as HTMLInputElement).checked))} /> ntfy-Push</label>
-        <label>ntfy-Topic (geheim halten)<input value={cfg.notify.ntfy.topic} onInput={(e) => up((c) => (c.notify.ntfy.topic = val(e)))} /></label>
+        <label>ntfy-Topic (wie ein Passwort geheim halten)<input value={cfg.notify.ntfy.topic} onInput={(e) => up((c) => (c.notify.ntfy.topic = val(e)))} /></label>
+        <div class="row">
+          <button class="ghost" onClick={() => up((c) => (c.notify.ntfy.topic = 'newjob-' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20)))}>Zufälliges Topic erzeugen</button>
+          <button class="ghost" disabled={!cfg.notify.ntfy.topic} onClick={testPush}>Test-Push senden</button>
+        </div>
+        <p class="muted">ntfy-App installieren (Android/iOS), „Thema abonnieren“ und genau dieses Topic eintragen. Push kommt bei neuen Treffern ab Score {cfg.scoring.thresholds.push}, max. {cfg.notify.ntfy.maxPerRun ?? 5} pro Lauf. Gesendet werden nur Titel, Firma, Ort und Link.</p>
         <label class="inline"><input type="checkbox" checked={cfg.notify.email.enabled} onChange={(e) => up((c) => (c.notify.email.enabled = (e.target as HTMLInputElement).checked))} /> E-Mail</label>
         <label class="inline"><input type="checkbox" checked={cfg.ai.enabled} onChange={(e) => up((c) => (c.ai.enabled = (e.target as HTMLInputElement).checked))} /> KI-Bewertung der Top-{cfg.ai.topN}</label>
         <label>KI-Modell<select value={cfg.ai.model ?? 'claude-haiku-5-5'} onChange={(e) => up((c) => (c.ai.model = val(e)))}><option value="claude-haiku-5-5">Haiku 5.5 (günstig)</option><option value="claude-sonnet-5-5">Sonnet 5.5 (genauer, teurer)</option></select></label>

@@ -6,6 +6,7 @@ import { fetchArbeitsagentur, fetchArbeitsagenturDetail } from './adapters/arbei
 import { applyAi, type AiCache } from './ai';
 import { fetchWatchlist, type CompanyCache } from './companies';
 import { validateConfig, type RadarConfig } from './config';
+import { pushTopHits } from './notify';
 import { rank } from './pipeline';
 import type { Inbox, Job, SourceStatus } from './types';
 
@@ -57,12 +58,24 @@ let { jobs, seen } = rank(all, cfg, prevSeen);
 
 // Zweite Stufe: Volltext der besten Arbeitsagentur-Treffer nachladen und neu bewerten
 const DETAIL_MAX = 40;
+const detailPath = join(dir, 'radar/details-cache.json');
+const detailCache = read<Record<string, string>>(detailPath, {});
+let fromCache = 0;
+for (const j of all) {
+  if (j.source === 'arbeitsagentur' && j.ref && !j.fullText && detailCache[j.ref]) {
+    j.description = detailCache[j.ref];
+    j.fullText = true;
+    fromCache++;
+  }
+}
+if (fromCache) ({ jobs, seen } = rank(all, cfg, prevSeen));
 const todo = jobs.filter((j) => j.source === 'arbeitsagentur' && j.ref && !j.fullText).slice(0, DETAIL_MAX);
 let enriched = 0;
 for (const j of todo) {
   try {
     const text = await fetchArbeitsagenturDetail(fetch, j.ref!);
     if (text) {
+      detailCache[j.ref!] = text;
       j.description = text;
       j.fullText = true;
       enriched++;
@@ -73,7 +86,10 @@ for (const j of todo) {
   await new Promise((res) => setTimeout(res, 800));
 }
 if (enriched) ({ jobs, seen } = rank(all, cfg, prevSeen));
-console.log(`Volltext nachgeladen: ${enriched}/${todo.length}`);
+console.log(`Volltext: ${fromCache} aus Cache, ${enriched}/${todo.length} neu geladen`);
+// Cache auf aktuelle Anzeigen begrenzen
+const liveRefs = new Set(all.map((j) => j.ref).filter(Boolean));
+for (const k of Object.keys(detailCache)) if (!liveRefs.has(k)) delete detailCache[k];
 // KI-Zweitbewertung (optional)
 const aiPath = join(dir, 'radar/ai-cache.json');
 const aiCache = read<AiCache>(aiPath, {});
@@ -81,8 +97,12 @@ const ai = await applyAi(fetch, process.env.ANTHROPIC_API_KEY, cfg, jobs, aiCach
 sources.push({ name: 'ki-bewertung', ok: !ai.note?.includes('Fehler'), count: ai.done, error: ai.note });
 if (ai.done) jobs.sort((a, b) => (b.combined ?? b.score!) - (a.combined ?? a.score!));
 
+const push = await pushTopHits(fetch, cfg, jobs);
+if (cfg.notify.ntfy.enabled) sources.push({ name: 'push', ok: !push.error, count: push.sent, error: push.error });
+
 mkdirSync(join(dir, 'radar'), { recursive: true });
 writeFileSync(aiPath, JSON.stringify(aiCache));
+writeFileSync(detailPath, JSON.stringify(detailCache));
 const inbox: Inbox = { generatedAt: new Date().toISOString(), sources, jobs };
 writeFileSync(join(dir, 'radar/inbox.json'), JSON.stringify(inbox, null, 1));
 writeFileSync(seenPath, JSON.stringify(seen));

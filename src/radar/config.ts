@@ -16,7 +16,7 @@ export interface RadarConfig {
   seniority: { min?: 'junior' | 'mid' | 'senior' | 'lead' };
   location: { city: string; radiusKm: number; remote: 'no' | 'hybrid' | 'full'; allowAbroad?: boolean };
   salary: { minEur: number; strict: boolean }; // strict=false: fehlende Angabe wird nicht bestraft
-  exclude: { keywords: string[]; companies: string[]; staffing: boolean };
+  exclude: { keywords: string[]; companies: string[]; staffing: boolean; intermediaries?: boolean };
   watchlist: WatchCompany[];
   sources: Record<string, boolean>;
   scoring: {
@@ -24,7 +24,7 @@ export interface RadarConfig {
     thresholds: { show: number; top: number; push: number };
     maxAgeDays: number;
   };
-  notify: { inApp: boolean; ntfy: { enabled: boolean; topic: string }; email: { enabled: boolean } };
+  notify: { inApp: boolean; ntfy: { enabled: boolean; topic: string; server?: string; maxPerRun?: number }; email: { enabled: boolean } };
   ai: { enabled: boolean; topN: number; model?: string; profileNote?: string; weight?: number };
 }
 
