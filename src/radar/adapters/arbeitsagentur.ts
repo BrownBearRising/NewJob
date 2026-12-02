@@ -1,34 +1,48 @@
 import type { Fetcher, Job } from '../types';
 
-// ⚠ Inoffiziell dokumentierte Schnittstelle (bundesAPI/jobsuche-api). Antwortformat nach Doku, in dieser Umgebung
-// noch NICHT live verifiziert (Gateway lieferte HTTP 403). Fehler werden als Quellenstatus gemeldet, nie als Absturz.
-const BASE = 'https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs';
+// Bundesagentur Jobsuche, inoffizielle öffentliche Schnittstelle (bundesAPI/jobsuche-api).
+// Seit v6 liefert die Suche Gehaltsspanne, Homeoffice, Entfernung und Koordinaten. v4 antwortet inzwischen mit 403.
+const BASE = 'https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs';
 const UA = 'NewJob-Radar/0.1 (persoenliche Nutzung)';
 
-interface BaItem {
-  refnr: string;
-  titel?: string;
-  beruf?: string;
-  arbeitgeber?: string;
-  arbeitsort?: { ort?: string; plz?: string; region?: string; entfernung?: string };
-  aktuelleVeroeffentlichungsdatum?: string;
-  eintrittsdatum?: string;
+export interface BaItem {
+  stellenangebotsTitel?: string;
+  referenznummer: string;
+  firma?: string;
+  hauptberuf?: string;
+  alleBerufe?: string[];
+  stellenlokationen?: { adresse?: { plz?: string; ort?: string; region?: string; land?: string } }[];
+  entfernung?: number;
+  homeofficemoeglich?: boolean;
+  gehaltsspanneVon?: number;
+  gehaltsspanneBis?: number;
+  veroeffentlichungszeitraum?: { von?: string };
+  datumErsteVeroeffentlichung?: string;
+  aenderungsdatum?: string;
   externeUrl?: string;
 }
 
 export function mapArbeitsagentur(i: BaItem, now = new Date().toISOString()): Job {
-  const ort = [i.arbeitsort?.plz, i.arbeitsort?.ort].filter(Boolean).join(' ');
+  const a = i.stellenlokationen?.[0]?.adresse;
+  const pub = i.veroeffentlichungszeitraum?.von ?? i.datumErsteVeroeffentlichung ?? i.aenderungsdatum;
+  const gv = i.gehaltsspanneVon;
+  const gb = i.gehaltsspanneBis;
   return {
     id: '',
     source: 'arbeitsagentur',
-    title: i.titel || i.beruf || '',
-    company: i.arbeitgeber || '',
-    location: ort,
-    remote: false,
-    url: i.externeUrl || `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(i.refnr)}`,
-    description: i.beruf ? `Beruf: ${i.beruf}` : '', // Volltext nur über Detail-Endpunkt (später, nur für Top-Treffer)
-    publishedAt: i.aktuelleVeroeffentlichungsdatum ? new Date(i.aktuelleVeroeffentlichungsdatum).toISOString() : now,
+    title: i.stellenangebotsTitel || i.hauptberuf || '',
+    company: i.firma || '',
+    location: [a?.plz, a?.ort].filter(Boolean).join(' '),
+    remote: !!i.homeofficemoeglich,
+    url: i.externeUrl || `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(i.referenznummer)}`,
+    // Volltext nur über den Detail-Endpunkt; für Titel/Skill-Abgleich reichen die Berufsangaben
+    description: [i.hauptberuf, ...(i.alleBerufe ?? [])].filter(Boolean).join(', '),
+    publishedAt: pub ? new Date(pub).toISOString() : now,
     firstSeen: now,
+    distanceKm: i.entfernung,
+    salaryMin: gv,
+    salaryMax: gb,
+    salaryText: gv || gb ? `${gv ?? '?'}–${gb ?? '?'} €` : undefined,
   };
 }
 
@@ -39,17 +53,18 @@ export async function fetchArbeitsagentur(
   const out: Job[] = [];
   for (const was of opts.terms) {
     const q = new URLSearchParams({
+      angebotsart: '1',
       was,
       wo: opts.city,
       umkreis: String(opts.radiusKm),
       veroeffentlichtseit: String(Math.min(opts.maxAgeDays, 100)),
-      size: String(opts.size ?? 50),
+      size: String(opts.size ?? 100),
       page: '1',
     });
     const r = await fetcher(`${BASE}?${q}`, { headers: { 'X-API-Key': 'jobboerse-jobsuche', 'User-Agent': UA } });
     if (!r.ok) throw new Error(`Arbeitsagentur HTTP ${r.status}`);
-    const j = (await r.json()) as { stellenangebote?: BaItem[] };
-    out.push(...(j.stellenangebote ?? []).map((i) => mapArbeitsagentur(i)));
+    const j = (await r.json()) as { ergebnisliste?: BaItem[] }; // ohne Treffer fehlt das Feld
+    out.push(...(j.ergebnisliste ?? []).map((i) => mapArbeitsagentur(i)));
     await new Promise((res) => setTimeout(res, 1000));
   }
   return out;

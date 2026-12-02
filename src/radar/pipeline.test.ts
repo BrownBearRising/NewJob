@@ -3,6 +3,7 @@ import defaults from '../../radar/config.default.json';
 import fixture from './fixtures/arbeitnow.json';
 import { mapArbeitnow } from './adapters/arbeitnow';
 import { mapArbeitsagentur } from './adapters/arbeitsagentur';
+import baFixture from './fixtures/arbeitsagentur.json';
 import type { RadarConfig } from './config';
 import { distanceKm } from './geo';
 import { dedupe, evaluate, parseSalaryMax, rank, titleMatch } from './pipeline';
@@ -92,9 +93,16 @@ describe('Adapter-Mapping', () => {
     expect(jobs.every((j) => j.title && j.url && !isNaN(Date.parse(j.publishedAt)))).toBe(true);
     expect(jobs[0].description).not.toMatch(/&lt;|<p>/);
   });
-  it('Arbeitsagentur-Mapping (Doku-Format, unverifiziert)', () => {
-    const j = mapArbeitsagentur({ refnr: '10001-123-S', titel: 'Testmanager', arbeitgeber: 'X', arbeitsort: { plz: '80331', ort: 'München' }, aktuelleVeroeffentlichungsdatum: '2026-12-01' });
-    expect(j.location).toBe('80331 München');
-    expect(j.url).toContain('10001-123-S');
+  it('Arbeitsagentur v6 (echte Antwort)', () => {
+    const jobs = (baFixture as unknown as { ergebnisliste: Parameters<typeof mapArbeitsagentur>[0][] }).ergebnisliste.map((i) => mapArbeitsagentur(i));
+    expect(jobs).toHaveLength(3);
+    const j = jobs[0];
+    expect(j.title).toContain('Testmanager');
+    expect(j.location).toBe('81829 München');
+    expect(j.distanceKm).toBe(9);
+    expect(j.salaryMax).toBe(80000);
+    expect(j.url).toContain('10001-1000276441-S');
+    const v = evaluate(j, cfg, Date.parse('2026-08-20T08:00:00Z')); // kurz nach Veröffentlichung
+    expect(v.reasons.join()).toContain('Ort 9 km');
   });
 });

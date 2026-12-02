@@ -10,6 +10,8 @@ export interface Job {
   publishedAt: string; // ISO
   firstSeen: string; // ISO
   salaryText?: string;
+  salaryMin?: number;
+  salaryMax?: number;
   distanceKm?: number;
   score?: number;
   reasons?: string[];

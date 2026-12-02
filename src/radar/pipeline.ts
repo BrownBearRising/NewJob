@@ -4,7 +4,7 @@ import { distanceKm, isForeign } from './geo';
 import { norm, squash } from './text';
 import type { Job } from './types';
 
-const STAFFING = ['adecco', 'randstad', 'manpower', 'persona service', 'orizon', 'tempton', 'gi group', 'amadeus fire', 'zeitarbeit', 'arbeitnehmerüberlassung', 'personaldienstleister'];
+const STAFFING = ['adecco', 'randstad', 'manpower', 'persona service', 'orizon', 'tempton', 'gi group', 'amadeus fire', 'zeitarbeit', 'arbeitnehmerüberlassung', 'personaldienstleister', 'personaldienstleistung', 'dis ag', 'puro'];
 const REMOTE_RE = /\b(remote|home\s?office|mobiles arbeiten|work from home)\b/i;
 
 export const jobId = (j: Pick<Job, 'company' | 'title' | 'location'>): string =>
@@ -82,7 +82,7 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
   if (tm.weight === 0 && descTm.weight === 0) return drop('keine Zielrolle');
 
   const remote = j.remote || REMOTE_RE.test(text);
-  const dist = distanceKm(j.location, cfg.location.city);
+  const dist = j.distanceKm ?? distanceKm(j.location, cfg.location.city);
   const remoteOk = cfg.location.remote !== 'no' && remote;
   if (dist !== undefined && dist > cfg.location.radiusKm && !remoteOk) return drop(`${dist} km entfernt`);
   if (dist === undefined && j.location && !remoteOk && !has(j.location, cfg.location.city) && j.source !== 'arbeitsagentur') {
@@ -112,7 +112,7 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
   else if (remoteOk) add('Remote/Hybrid', w.location, 0.8);
   else add('Ort unklar', w.location, 0.4);
 
-  const sal = parseSalaryMax(text);
+  const sal = j.salaryMax ?? j.salaryMin ?? parseSalaryMax(text);
   if (sal !== undefined) {
     if (sal < cfg.salary.minEur && cfg.salary.strict) return drop(`Gehalt ${sal} € < Minimum`);
     add(`Gehalt ${sal} €`, w.salary, sal >= cfg.salary.minEur ? 1 : 0);

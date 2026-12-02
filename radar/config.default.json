@@ -18,7 +18,7 @@
   "location": { "city": "München", "radiusKm": 50, "remote": "hybrid" },
   "salary": { "minEur": 70000, "strict": false },
   "exclude": {
-    "keywords": ["Praktikum", "Praktikant", "Werkstudent", "Ausbildung", "Duales Studium", "Bachelorarbeit", "Masterarbeit", "Abschlussarbeit"],
+    "keywords": ["Praktikum", "Praktikant", "Werkstudent", "Ausbildung", "Duales Studium", "Bachelorarbeit", "Masterarbeit", "Abschlussarbeit", "Fachinformatiker", "Auszubildende"],
     "companies": [],
     "staffing": true
   },

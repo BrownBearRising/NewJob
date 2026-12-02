@@ -1,0 +1,148 @@
+{
+ "ergebnisliste": [
+  {
+   "stellenangebotsart": "ARBEIT",
+   "stellenangebotsTitel": "Testmanager (m/w/d)",
+   "arbeitszeitSchichtNachtWochenende": false,
+   "arbeitszeitTeilzeitAbend": false,
+   "arbeitszeitTeilzeitNachmittag": false,
+   "arbeitszeitTeilzeitVormittag": false,
+   "arbeitszeitTeilzeitFlexibel": false,
+   "arbeitszeitVollzeit": true,
+   "eintrittszeitraum": {
+    "von": "2026-11-19"
+   },
+   "verguetungsangabe": "JAHRESGEHALT",
+   "artDerVerguetung": "GEHALTSSPANNE",
+   "gehaltsspanneVon": 40000.0,
+   "gehaltsspanneBis": 80000.0,
+   "vertragsdauer": "UNBEFRISTET",
+   "stellenlokationen": [
+    {
+     "adresse": {
+      "strasse": "Konrad-Zuse-Platz",
+      "hausnummer": "8",
+      "plz": "81829",
+      "ort": "München",
+      "region": "BAYERN",
+      "land": "DEUTSCHLAND"
+     },
+     "breite": 48.1375039,
+     "laenge": 11.68936
+    }
+   ],
+   "homeofficemoeglich": true,
+   "homeofficetyp": "NACH_VEREINBARUNG",
+   "veroeffentlichungszeitraum": {
+    "von": "2026-08-14"
+   },
+   "datumErsteVeroeffentlichung": "2026-02-17",
+   "aenderungsdatum": "2026-11-19T13:54:35.313",
+   "hauptberuf": "IT-Tester/in",
+   "alternativBeruf1": "IT-Testkoordinator/in",
+   "firma": "ghc solutions GmbH",
+   "arbeitgeberKundennummerHash": "XJ1MyAZAq9lPTFfNZN8I8jiQxQy_cQDyPYH_zGorZSA=",
+   "referenznummer": "10001-1000276441-S",
+   "entfernung": 9,
+   "alleBerufe": [
+    "IT-Tester/in",
+    "IT-Testkoordinator/in"
+   ]
+  },
+  {
+   "stellenangebotsart": "ARBEIT",
+   "stellenangebotsTitel": "Testmanager (m/w/d)",
+   "arbeitszeitSchichtNachtWochenende": false,
+   "arbeitszeitTeilzeitAbend": false,
+   "arbeitszeitTeilzeitNachmittag": false,
+   "arbeitszeitTeilzeitVormittag": false,
+   "arbeitszeitTeilzeitFlexibel": false,
+   "arbeitszeitVollzeit": true,
+   "eintrittszeitraum": {
+    "von": "2024-09-24"
+   },
+   "verguetungsangabe": "KEINE_ANGABEN",
+   "vertragsdauer": "KEINE_ANGABE",
+   "stellenlokationen": [
+    {
+     "adresse": {
+      "strasse": "Viktoriastr.",
+      "hausnummer": "1",
+      "plz": "80803",
+      "ort": "München",
+      "ortsteil": "Schwabing-West",
+      "region": "BAYERN",
+      "land": "DEUTSCHLAND"
+     },
+     "breite": 48.1622413,
+     "laenge": 11.5797087
+    }
+   ],
+   "veroeffentlichungszeitraum": {
+    "von": "2024-09-12"
+   },
+   "datumErsteVeroeffentlichung": "2024-09-12",
+   "aenderungsdatum": "2025-07-19T21:15:50.000",
+   "hauptberuf": "Softwareentwickler/in",
+   "alternativBeruf1": "IT-Projektleiter/in (Weiterbildung/Ausbildung)",
+   "alternativBeruf2": "Wirtschaftsinformatiker/in (Hochschule)",
+   "firma": "Karrierecoach München",
+   "arbeitgeberKundennummerHash": "q5tdTNBwyMlViwiZm26Zq7UsO54ZPzUl9iinEbh-aKk=",
+   "referenznummer": "10001-1000654659-S",
+   "entfernung": 2,
+   "alleBerufe": [
+    "Softwareentwickler/in",
+    "IT-Projektleiter/in (Weiterbildung/Ausbildung)",
+    "Wirtschaftsinformatiker/in (Hochschule)"
+   ]
+  },
+  {
+   "stellenangebotsart": "ARBEIT",
+   "stellenangebotsTitel": "Softwaretester/Testmanager (m/w/d)",
+   "quereinstiegGeeignet": false,
+   "arbeitszeitSchichtNachtWochenende": false,
+   "arbeitszeitTeilzeitAbend": false,
+   "arbeitszeitTeilzeitNachmittag": false,
+   "arbeitszeitTeilzeitVormittag": false,
+   "arbeitszeitTeilzeitFlexibel": false,
+   "arbeitszeitVollzeit": false,
+   "eintrittszeitraum": {
+    "von": "2026-12-01"
+   },
+   "verguetungsangabe": "KEINE_ANGABEN",
+   "vertragsdauer": "KEINE_ANGABE",
+   "istGeringfuegigeBeschaeftigung": false,
+   "stellenlokationen": [
+    {
+     "adresse": {
+      "plz": "80331",
+      "ort": "München",
+      "region": "BAYERN",
+      "land": "DEUTSCHLAND"
+     },
+     "breite": 48.1355827,
+     "laenge": 11.5739758
+    }
+   ],
+   "homeofficemoeglich": true,
+   "homeofficetyp": "NACH_VEREINBARUNG",
+   "chiffrenummer": "297816",
+   "veroeffentlichungszeitraum": {
+    "von": "2026-11-18"
+   },
+   "datumErsteVeroeffentlichung": "2026-11-17",
+   "aenderungsdatum": "2026-12-01T07:02:45.472",
+   "externeURL": "https://www.get-in-it.de/jobsuche/p297816?utm_source=arbeitsagentur&utm_medium=organic&utm_campaign=launch-basic",
+   "hauptberuf": "IT-Qualitätssicherungskoordinator/in",
+   "firma": "attempto",
+   "referenznummer": "13644-297816-S",
+   "entfernung": 1,
+   "alleBerufe": [
+    "IT-Qualitätssicherungskoordinator/in"
+   ]
+  }
+ ],
+ "maxErgebnisse": 7,
+ "page": 1,
+ "size": 3
+}
