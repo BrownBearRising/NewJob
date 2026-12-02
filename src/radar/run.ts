@@ -59,7 +59,7 @@ if (cfg.sources.companyFeeds && cfg.watchlist.length) {
 
 const seenPath = join(dir, 'radar/seen.json');
 const prevSeen = read<Record<string, string>>(seenPath, {});
-let { jobs, seen, drops } = rank(all, cfg, prevSeen);
+let { jobs, seen, drops, samples } = rank(all, cfg, prevSeen);
 
 // Zweite Stufe: Volltext der besten Arbeitsagentur-Treffer nachladen und neu bewerten
 const DETAIL_MAX = 40;
@@ -73,7 +73,7 @@ for (const j of all) {
     fromCache++;
   }
 }
-if (fromCache) ({ jobs, seen, drops } = rank(all, cfg, prevSeen));
+if (fromCache) ({ jobs, seen, drops, samples } = rank(all, cfg, prevSeen));
 const todo = jobs.filter((j) => j.source === 'arbeitsagentur' && j.ref && !j.fullText).slice(0, DETAIL_MAX);
 let enriched = 0;
 for (const j of todo) {
@@ -90,7 +90,7 @@ for (const j of todo) {
   }
   await new Promise((res) => setTimeout(res, 800));
 }
-if (enriched) ({ jobs, seen, drops } = rank(all, cfg, prevSeen));
+if (enriched) ({ jobs, seen, drops, samples } = rank(all, cfg, prevSeen));
 console.log(`Volltext: ${fromCache} aus Cache, ${enriched}/${todo.length} neu geladen`);
 // Cache auf aktuelle Anzeigen begrenzen
 const liveRefs = new Set(all.map((j) => j.ref).filter(Boolean));
@@ -108,7 +108,7 @@ if (cfg.notify.ntfy.enabled) sources.push({ name: 'push', ok: !push.error, count
 mkdirSync(join(dir, 'radar'), { recursive: true });
 writeFileSync(aiPath, JSON.stringify(aiCache));
 writeFileSync(detailPath, JSON.stringify(detailCache));
-const inbox: Inbox = { generatedAt: new Date().toISOString(), sources, drops, jobs };
+const inbox: Inbox = { generatedAt: new Date().toISOString(), sources, drops, dropSamples: samples, jobs };
 writeFileSync(join(dir, 'radar/inbox.json'), JSON.stringify(inbox, null, 1));
 writeFileSync(seenPath, JSON.stringify(seen));
 console.log(sources.map((s) => `${s.name}: ${s.ok ? s.count : 'FEHLER ' + s.error}`).join('\n'));

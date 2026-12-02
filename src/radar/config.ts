@@ -28,6 +28,7 @@ export interface RadarConfig {
     weights: { title: number; skills: number; location: number; salary: number; freshness: number; watchlist: number };
     thresholds: { show: number; top: number; push: number };
     maxAgeDays: number;
+    maxAgeDaysPortals?: number; // Karriereportale großer Firmen (Anzeigen laufen länger)
   };
   notify: { inApp: boolean; ntfy: { enabled: boolean; topic: string; server?: string; maxPerRun?: number }; email: { enabled: boolean } };
   ai: { enabled: boolean; topN: number; model?: string; profileNote?: string; weight?: number };

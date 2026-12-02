@@ -75,7 +75,9 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
 
   // harte Filter
   const ageDays = (now - Date.parse(j.publishedAt)) / 86400_000;
-  if (ageDays > cfg.scoring.maxAgeDays) return drop('zu alt');
+  const portal = ['workday', 'smartrecruiters', 'karriereseite', 'personio', 'greenhouse', 'lever', 'ashby', 'recruitee'].includes(j.source);
+  const maxAge = portal ? (cfg.scoring.maxAgeDaysPortals ?? 60) : cfg.scoring.maxAgeDays;
+  if (ageDays > maxAge) return drop('zu alt');
   if (cfg.exclude.keywords.some((k) => has(j.title, k))) return drop('Ausschluss-Stichwort im Titel');
   if (cfg.exclude.companies.some((c) => has(j.company, c))) return drop('Firma ausgeschlossen');
 
@@ -132,7 +134,7 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
     add(`Gehalt ${sal} €`, w.salary, sal >= cfg.salary.minEur ? 1 : 0);
   } else add('Gehalt unbekannt (neutral)', w.salary, 0.5);
 
-  add(`Frische ${Math.max(0, Math.round(ageDays))} d`, w.freshness, Math.max(0, 1 - ageDays / cfg.scoring.maxAgeDays));
+  add(`Frische ${Math.max(0, Math.round(ageDays))} d`, w.freshness, Math.max(0, 1 - ageDays / maxAge));
   if (cfg.watchlist.some((c) => has(j.company, c.name))) add('Zielfirma', w.watchlist, 1);
   const bonus = prefs.bonus[ct.cat] ?? 0;
   if (bonus) {
@@ -149,15 +151,19 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
 }
 
 export type DropStats = Record<string, Record<string, number>>;
-export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>, nowIso = new Date().toISOString()): { jobs: Job[]; seen: Record<string, string>; drops: DropStats } {
+export type DropSamples = Record<string, Record<string, string[]>>;
+export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>, nowIso = new Date().toISOString()): { jobs: Job[]; seen: Record<string, string>; drops: DropStats; samples: DropSamples } {
   const out: Job[] = [];
   const nextSeen = { ...seen };
   const drops: DropStats = {};
+  const samples: DropSamples = {};
   for (const j of dedupe(jobs)) {
     const v = evaluate(j, cfg, Date.parse(nowIso));
     if (!v.keep) {
       const why = (v.drop ?? 'unbekannt').replace(/\d+ km entfernt/, 'zu weit entfernt').replace(/Ort „.*“ nicht im Radius/, 'Ort nicht im Radius').replace(/Ausland \(.*\)/, 'Ausland').replace(/Muss-Skill fehlt: .*/, 'Muss-Skill fehlt');
       (drops[j.source] ??= {})[why] = (drops[j.source][why] ?? 0) + 1;
+      const sm = ((samples[j.source] ??= {})[why] ??= []);
+      if (sm.length < 8) sm.push(`${j.title} – ${j.company}${j.location ? ` (${j.location})` : ''}`.slice(0, 120));
       continue;
     }
     j.isNew = !seen[j.id];
@@ -167,5 +173,5 @@ export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>
     out.push(j);
   }
   out.sort((a, b) => (b.score! - a.score!) || b.publishedAt.localeCompare(a.publishedAt));
-  return { jobs: out, seen: nextSeen, drops };
+  return { jobs: out, seen: nextSeen, drops, samples };
 }

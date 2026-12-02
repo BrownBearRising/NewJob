@@ -115,7 +115,11 @@ export function Inbox() {
           </p>
           {data.drops && (
             <details class="muted" style="margin-bottom:8px"><summary>Warum wurden Anzeigen aussortiert?</summary>
-              <ul>{Object.entries(data.drops).map(([src, r]) => <li><b>{src}</b>: {Object.entries(r).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ')}</li>)}</ul>
+              <ul>{Object.entries(data.drops).map(([src, r]) => (
+                <li><b>{src}</b>: {Object.entries(r).sort((a, b) => b[1] - a[1]).map(([k, n]) => (
+                  <details style="display:inline"><summary style="display:inline">{k} {n}</summary><ul>{(data.dropSamples?.[src]?.[k] ?? []).map((t) => <li>{t}</li>)}</ul></details>
+                ))}</li>
+              ))}</ul>
             </details>
           )}
           <div class="row" style="margin-bottom:12px">
