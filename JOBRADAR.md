@@ -127,3 +127,18 @@ Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/conf
 | Ausgeschlossen | Praktikum, Werkstudent, Ausbildung, Abschlussarbeiten, Zeitarbeit |
 
 **Noch offen:** Seniorität, konkrete Muss-Skills, Branchenpräferenz, Firmen-Blacklist.
+
+## 10. Stand der Umsetzung (2026-12-02)
+
+| Baustein | Status |
+|---|---|
+| Konfiguration + Validierung (`src/radar/config.ts`, `radar/config.default.json`) | ✅ |
+| Pipeline: Normalisieren, Dedupe, harte Filter, Score mit Begründung (`src/radar/pipeline.ts`) | ✅ 33 Tests |
+| Arbeitnow-Adapter | ✅ **live getestet** (kein Key, 300 Einträge/Seite, nach Datum sortiert, keine Suchparameter → lokale Filterung) |
+| Bundesagentur-Adapter | ⚠ implementiert nach Doku, **live HTTP 403** („No match found for request“ vom Gateway) → Ursache offen; Fehler wird als Quellenstatus gemeldet |
+| Lauf-Skript (`src/radar/run.ts`) + Workflow-Vorlage (`radar/workflow.example.yml`) | ✅ lokal gelaufen |
+| Inbox-Ansicht + Konfig-Editor in der App | ⏳ nächster Schritt |
+| Firmen-Feeds (Personio, Greenhouse, Lever, …) | ⏳ R2 |
+
+**Erkenntnisse Live-Test:** Arbeitnow liefert 1.500 Anzeigen der letzten Tage (5 Seiten), nach den Filtern bleiben nur wenige passende (Precision hoch, Recall niedrig). Deshalb sind Bundesagentur und Firmen-Feeds für Abdeckung im Raum München wichtig.
+Kinderkrankheiten behoben: Teilwort-Treffer („FSQA Manager“ ≠ „QA Manager“), Akronym „SAFe“ vs. englisch „safe“, ausländische Remote-Stellen (Amsterdam, Zürich …) standardmäßig ausgeblendet (`location.allowAbroad`).

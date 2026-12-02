@@ -14,7 +14,7 @@ export interface RadarConfig {
   roles: RoleCfg[];
   skills: { must: string[]; nice: string[] };
   seniority: { min?: 'junior' | 'mid' | 'senior' | 'lead' };
-  location: { city: string; radiusKm: number; remote: 'no' | 'hybrid' | 'full' };
+  location: { city: string; radiusKm: number; remote: 'no' | 'hybrid' | 'full'; allowAbroad?: boolean };
   salary: { minEur: number; strict: boolean }; // strict=false: fehlende Angabe wird nicht bestraft
   exclude: { keywords: string[]; companies: string[]; staffing: boolean };
   watchlist: WatchCompany[];

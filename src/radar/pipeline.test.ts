@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import defaults from '../../radar/config.default.json';
+import fixture from './fixtures/arbeitnow.json';
+import { mapArbeitnow } from './adapters/arbeitnow';
+import { mapArbeitsagentur } from './adapters/arbeitsagentur';
+import type { RadarConfig } from './config';
+import { distanceKm } from './geo';
+import { dedupe, evaluate, parseSalaryMax, rank, titleMatch } from './pipeline';
+import { htmlToText } from './text';
+import type { Job } from './types';
+
+const cfg = defaults as unknown as RadarConfig;
+const NOW = new Date('2026-12-02T08:00:00Z');
+const mk = (o: Partial<Job>): Job => ({
+  id: '', source: 't', title: 'IT-Projektleiter Systemintegration (m/w/d)', company: 'Siemens', location: 'München', remote: false,
+  url: 'u', description: 'Scrum, Jira, CI/CD, ISTQB. Gehalt 80.000 €', publishedAt: '2026-12-01T08:00:00Z', firstSeen: '', ...o,
+});
+
+describe('text/geo', () => {
+  it('HTML doppelt escaped → Text', () => expect(htmlToText('&lt;p&gt;Hallo &amp;amp; Welt&lt;/p&gt;')).toBe('Hallo & Welt'));
+  it('Entfernungen', () => {
+    expect(distanceKm('Munich, Bayern, Germany', 'München')).toBe(0);
+    expect(distanceKm('85748 Garching', 'München')).toBeLessThan(20);
+    expect(distanceKm('Stuttgart, Baden-Württemberg', 'München')).toBeGreaterThan(150);
+    expect(distanceKm('Irgendwo', 'München')).toBeUndefined();
+  });
+  it('Gehalt', () => {
+    expect(parseSalaryMax('ab 65.000 € bis 80.000 € p.a.')).toBe(80000);
+    expect(parseSalaryMax('70k €')).toBe(70000);
+    expect(parseSalaryMax('kein Gehalt')).toBeUndefined();
+  });
+});
+
+describe('Titel-Matching', () => {
+  it.each([
+    ['Test Manager (m/w/d)', 'Testmanager'],
+    ['Senior IT Project Manager', 'IT-Projektmanager'],
+    ['Validierungsingenieur Medizintechnik', 'Validation Engineer'],
+    ['Systems Engineer Integration', 'Systemintegrator'],
+  ])('%s → %s', (t, role) => expect(titleMatch(t, cfg).role).toBe(role));
+  it('Teilwort-Treffer vermeiden', () => {
+    expect(titleMatch('Senior FSQA Manager', cfg).weight).toBe(0);
+    expect(titleMatch('QA Manager', cfg).role).toBe('Testmanager');
+  });
+  it('Software Developer ≠ Zielrolle', () => expect(titleMatch('Software Developer – Erlang', cfg).weight).toBe(0));
+});
+
+describe('evaluate/rank', () => {
+  it('Akronym „safe“ im Fließtext zählt nicht als SAFe', () => {
+    const v = evaluate(mk({ description: 'a safe place to work' }), cfg, NOW.getTime());
+    expect(v.reasons.join()).not.toContain('SAFe');
+  });
+  it('Top-Treffer: Zielfirma, München, frisch', () => {
+    const v = evaluate(mk({}), cfg, NOW.getTime());
+    expect(v.keep).toBe(true);
+    expect(v.score).toBeGreaterThanOrEqual(cfg.scoring.thresholds.top);
+    expect(v.reasons.join()).toContain('Zielfirma');
+  });
+  it.each([
+    [{ title: 'Werkstudent IT-Projektmanagement' }, 'Ausschluss'],
+    [{ location: 'Hamburg' }, 'km'],
+    [{ location: 'Irgendwo im Nirgendwo' }, 'nicht im Radius'],
+    [{ location: 'Stuttgart, Baden-Württemberg' }, 'km'],
+    [{ company: 'Randstad Technik' }, 'Zeitarbeit'],
+    [{ location: 'Amsterdam', remote: true }, 'Ausland'],
+    [{ publishedAt: '2026-10-01T00:00:00Z' }, 'alt'],
+    [{ title: 'Koch' , description: ''}, 'Zielrolle'],
+  ])('verwirft %j', (o, why) => {
+    const v = evaluate(mk(o as Partial<Job>), cfg, NOW.getTime());
+    expect(v.keep).toBe(false);
+    expect(v.drop).toContain(why);
+  });
+  it('Remote außerhalb des Radius bleibt', () => {
+    expect(evaluate(mk({ location: 'Hamburg', remote: true }), cfg, NOW.getTime()).keep).toBe(true);
+  });
+  it('Dedupe + isNew/firstSeen', () => {
+    const a = mk({ source: 'a', description: 'kurz' });
+    const b = mk({ source: 'b', description: 'viel längere Beschreibung Scrum Jira' });
+    expect(dedupe([a, b])).toHaveLength(1);
+    const r1 = rank([a, b], cfg, {}, NOW.toISOString());
+    expect(r1.jobs[0].isNew).toBe(true);
+    const r2 = rank([mk({})], cfg, r1.seen, '2026-12-03T08:00:00Z');
+    expect(r2.jobs[0].isNew).toBe(false);
+    expect(r2.jobs[0].firstSeen).toBe(NOW.toISOString());
+  });
+});
+
+describe('Adapter-Mapping', () => {
+  it('Arbeitnow-Fixture (echte Antwort)', () => {
+    const jobs = (fixture as { data: Parameters<typeof mapArbeitnow>[0][] }).data.map((j) => mapArbeitnow(j));
+    expect(jobs).toHaveLength(6);
+    expect(jobs.every((j) => j.title && j.url && !isNaN(Date.parse(j.publishedAt)))).toBe(true);
+    expect(jobs[0].description).not.toMatch(/&lt;|<p>/);
+  });
+  it('Arbeitsagentur-Mapping (Doku-Format, unverifiziert)', () => {
+    const j = mapArbeitsagentur({ refnr: '10001-123-S', titel: 'Testmanager', arbeitgeber: 'X', arbeitsort: { plz: '80331', ort: 'München' }, aktuelleVeroeffentlichungsdatum: '2026-12-01' });
+    expect(j.location).toBe('80331 München');
+    expect(j.url).toContain('10001-123-S');
+  });
+});
