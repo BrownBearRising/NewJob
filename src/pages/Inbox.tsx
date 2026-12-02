@@ -79,6 +79,7 @@ export function Inbox() {
         <button onClick={load}>Neu laden</button>
         <button class="ghost" onClick={check}>Jetzt prüfen</button>
         <a href="#/radar" class="ghost btnlink">⚙ Radar-Einstellungen</a>
+        <a href="#/analyse" class="ghost btnlink">📊 Analyse</a>
       </div>
       {msg && <p class={msg.startsWith('Fehler') ? 'error' : 'muted'} role="status">{msg}</p>}
       {data && (

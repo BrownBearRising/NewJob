@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Jobs } from './pages/Jobs';
 import { Inbox } from './pages/Inbox';
 import { Cv } from './pages/Cv';
+import { Analyse } from './pages/Analyse';
 import { RadarSettings } from './pages/RadarSettings';
 import { Settings } from './pages/Settings';
 
@@ -64,6 +65,7 @@ export function App() {
         {route === '/radar' && <RadarSettings />}
         {route === '/jobs' && <Jobs />}
         {route === '/cv' && <Cv />}
+        {route === '/analyse' && <Analyse />}
         {route === '/settings' && <Settings />}
       </main>
       <nav class="tabs no-print" aria-label="Hauptnavigation">

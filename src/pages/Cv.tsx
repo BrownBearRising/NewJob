@@ -297,6 +297,7 @@ export function Cv() {
       <div class="row no-print" style="margin-bottom:12px">
         <button class={tab === 'variant' ? '' : 'ghost'} onClick={() => setTab('variant')}>Varianten & Vorschau</button>
         <button class={tab === 'master' ? '' : 'ghost'} onClick={() => setTab('master')}>Master bearbeiten</button>
+        <a href="#/analyse" class="btnlink">📊 Analyse Anzeigen ↔ Lebenslauf</a>
       </div>
       {tab === 'master' ? <MasterEditor m={m} update={update} replace={replace} /> : <VariantEditor m={m} />}
     </section>
