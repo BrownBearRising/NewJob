@@ -1,0 +1,125 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useDocs } from '../hooks';
+import { loadInbox } from '../radar/client';
+import type { Inbox as InboxData, Job as RJob } from '../radar/types';
+import { save } from '../store';
+import { loadConfig, triggerRadar } from '../sync';
+import type { Job } from './Jobs';
+
+export interface Triage {
+  jobId: string;
+  state: 'merken' | 'verworfen' | 'beworben';
+  reason?: string;
+  job?: Pick<RJob, 'title' | 'company' | 'url' | 'location' | 'description'>;
+}
+const REASONS = ['Falsche Branche', 'Zu senior/junior', 'Ort', 'Firma passt nicht', 'Aufgaben passen nicht', 'Gehalt', 'Sonstiges'];
+const age = (iso: string) => {
+  const d = Math.floor((Date.now() - Date.parse(iso)) / 86400_000);
+  return d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`;
+};
+
+export function Inbox() {
+  const [data, setData] = useState<InboxData | null>(null);
+  const [msg, setMsg] = useState('');
+  const [filter, setFilter] = useState<'neu' | 'alle' | 'gemerkt' | 'verworfen'>('neu');
+  const [minScore, setMinScore] = useState(0);
+  const triage = useDocs<Triage>('triage');
+  const byId = useMemo(() => new Map(triage.map((t) => [t.jobId, t])), [triage]);
+
+  const load = async () => {
+    setMsg('Lade…');
+    try {
+      const c = await loadConfig();
+      if (!c) return setMsg('Bitte zuerst Sync (GitHub-Daten-Repo) in den Einstellungen einrichten.');
+      const d = await loadInbox(c);
+      setData(d);
+      setMsg(d ? '' : 'Noch keine Inbox – Radar im Daten-Repo einrichten und „Jetzt prüfen“ drücken.');
+    } catch (e) {
+      setMsg('Fehler: ' + (e as Error).message);
+    }
+  };
+  useEffect(() => void load(), []);
+
+  const check = async () => {
+    try {
+      const c = await loadConfig();
+      if (!c) return setMsg('Sync nicht eingerichtet.');
+      await triggerRadar(c);
+      setMsg('Radar gestartet – in ca. 1–2 Minuten „Neu laden“.');
+    } catch (e) {
+      setMsg('Fehler: ' + (e as Error).message);
+    }
+  };
+
+  const mark = (j: RJob, state: Triage['state'], reason?: string) =>
+    save<Triage>('triage', { jobId: j.id, state, reason, job: { title: j.title, company: j.company, url: j.url, location: j.location, description: j.description } }, 'triage-' + j.id);
+
+  const apply = async (j: RJob) => {
+    await save<Job>('job', { title: j.title, company: j.company, url: j.url, status: 'Vorbereitung', description: j.description, source: j.source, score: j.score });
+    await mark(j, 'beworben');
+  };
+  const discard = (j: RJob) => {
+    const r = prompt(`Warum nicht? (${REASONS.join(' / ')})`, REASONS[0]);
+    if (r !== null) void mark(j, 'verworfen', r);
+  };
+
+  const shown = (data?.jobs ?? []).filter((j) => {
+    const t = byId.get(j.id)?.state;
+    if ((j.score ?? 0) < minScore) return false;
+    if (filter === 'gemerkt') return t === 'merken';
+    if (filter === 'verworfen') return t === 'verworfen';
+    if (t === 'verworfen' || t === 'beworben') return false;
+    return filter === 'alle' || j.isNew || t === 'merken';
+  });
+
+  return (
+    <section>
+      <h1>Inbox</h1>
+      <div class="row" style="margin-bottom:12px">
+        <button onClick={load}>Neu laden</button>
+        <button class="ghost" onClick={check}>Jetzt prüfen</button>
+        <a href="#/radar" class="ghost btnlink">⚙ Radar-Einstellungen</a>
+      </div>
+      {msg && <p class={msg.startsWith('Fehler') ? 'error' : 'muted'} role="status">{msg}</p>}
+      {data && (
+        <>
+          <p class="muted">
+            Stand {new Date(data.generatedAt).toLocaleString('de-DE')} ·{' '}
+            {data.sources.map((s) => (s.ok ? `${s.name}: ${s.count}` : `${s.name}: ⚠ ${s.error}`)).join(' · ')}
+          </p>
+          <div class="row" style="margin-bottom:12px">
+            {(['neu', 'alle', 'gemerkt', 'verworfen'] as const).map((f) => (
+              <button class={filter === f ? '' : 'ghost'} onClick={() => setFilter(f)}>{f}</button>
+            ))}
+            <label class="inline">Min. Score <input type="number" min="0" max="100" value={minScore} onInput={(e) => setMinScore(+(e.target as HTMLInputElement).value)} style="width:70px" /></label>
+          </div>
+          <ul class="list">
+            {shown.map((j) => {
+              const t = byId.get(j.id);
+              return (
+                <li class="card col">
+                  <div class="row between">
+                    <b><a href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a></b>
+                    <span class={'badge ' + ((j.score ?? 0) >= 70 ? 'hi' : '')}>{j.score}</span>
+                  </div>
+                  <div class="muted">
+                    {j.company} · {j.location || 'Ort ?'} · {age(j.publishedAt)} · {j.source}
+                    {j.isNew && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
+                  </div>
+                  <details><summary class="muted">Warum dieser Score?</summary><ul>{j.reasons?.map((r) => <li>{r}</li>)}</ul></details>
+                  {t?.reason && <div class="muted">Verworfen: {t.reason}</div>}
+                  <div class="row">
+                    <button onClick={() => apply(j)}>Bewerben</button>
+                    <button class="ghost" onClick={() => mark(j, 'merken')}>⭐ Merken</button>
+                    <button class="ghost" onClick={() => discard(j)}>✕ Verwerfen</button>
+                  </div>
+                </li>
+              );
+            })}
+            {!shown.length && <li class="muted">Keine Treffer in dieser Ansicht.</li>}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

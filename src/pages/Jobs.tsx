@@ -8,6 +8,9 @@ export interface Job {
   company: string;
   url: string;
   status: (typeof STATUS)[number];
+  description?: string;
+  source?: string;
+  score?: number;
 }
 
 /** Platzhalter für Phase 2: beweist Speichern/Verschlüsselung/Sync. */

@@ -4,6 +4,8 @@ import { useRoute } from './router';
 import { LockScreen } from './pages/LockScreen';
 import { Dashboard } from './pages/Dashboard';
 import { Jobs } from './pages/Jobs';
+import { Inbox } from './pages/Inbox';
+import { RadarSettings } from './pages/RadarSettings';
 import { Settings } from './pages/Settings';
 
 const AUTO_LOCK_MS = 10 * 60 * 1000;
@@ -43,6 +45,7 @@ export function App() {
 
   const nav = [
     ['/', 'Übersicht'],
+    ['/inbox', 'Inbox'],
     ['/jobs', 'Bewerbungen'],
     ['/settings', 'Einstellungen'],
   ] as const;
@@ -55,6 +58,8 @@ export function App() {
       </header>
       <main>
         {route === '/' && <Dashboard />}
+        {route === '/inbox' && <Inbox />}
+        {route === '/radar' && <RadarSettings />}
         {route === '/jobs' && <Jobs />}
         {route === '/settings' && <Settings />}
       </main>

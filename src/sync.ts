@@ -70,3 +70,34 @@ export async function adoptFromRemote(c: SyncConfig): Promise<number> {
   if (!remote) throw new Error('Im Daten-Repo liegt noch keine Datei – zuerst auf dem anderen Gerät synchronisieren.');
   return (await importBundle(remote.bundle)).merged;
 }
+
+// ---------- Allgemeine Datei-Zugriffe im Daten-Repo (Radar: Konfiguration/Inbox) ----------
+const fileUrl = (c: SyncConfig, path: string) =>
+  `${API}/repos/${c.owner}/${c.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+export async function getFile(c: SyncConfig, path: string): Promise<{ text: string; sha: string } | null> {
+  const r = await fetch(`${fileUrl(c, path)}${c.branch ? `?ref=${encodeURIComponent(c.branch)}` : ''}`, { headers: headers(c), cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`GitHub ${r.status} beim Lesen von ${path}`);
+  const j = await r.json();
+  return { text: fromB64(j.content), sha: j.sha as string };
+}
+
+export async function putFile(c: SyncConfig, path: string, text: string, sha?: string): Promise<void> {
+  const body = { message: `update ${path}`, content: toB64(text), ...(sha ? { sha } : {}), ...(c.branch ? { branch: c.branch } : {}) };
+  const r = await fetch(fileUrl(c, path), { method: 'PUT', headers: { ...headers(c), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.status === 409 || r.status === 422) throw new Error('Konflikt beim Schreiben – bitte neu laden und erneut speichern.');
+  if (!r.ok) throw new Error(`GitHub ${r.status} beim Schreiben von ${path}`);
+}
+
+/** Startet den Radar-Workflow sofort (Token braucht „Actions: Read and write“). */
+export async function triggerRadar(c: SyncConfig): Promise<void> {
+  const r = await fetch(`${API}/repos/${c.owner}/${c.repo}/actions/workflows/radar.yml/dispatches`, {
+    method: 'POST',
+    headers: { ...headers(c), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref: c.branch || 'main' }),
+  });
+  if (r.status === 404) throw new Error('Workflow radar.yml nicht gefunden (Vorlage ins Daten-Repo kopieren).');
+  if (r.status === 403) throw new Error('Token darf Workflows nicht starten (Berechtigung „Actions: Read and write“).');
+  if (!r.ok) throw new Error(`GitHub ${r.status} beim Starten`);
+}
