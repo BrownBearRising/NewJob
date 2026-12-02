@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fetchArbeitnow } from './adapters/arbeitnow';
 import { fetchArbeitsagentur, fetchArbeitsagenturDetail } from './adapters/arbeitsagentur';
+import { fetchWatchlist, type CompanyCache } from './companies';
 import { validateConfig, type RadarConfig } from './config';
 import { rank } from './pipeline';
 import type { Inbox, Job, SourceStatus } from './types';
@@ -33,6 +34,20 @@ if (cfg.sources.arbeitnow) await run('arbeitnow', () => fetchArbeitnow(fetch, cf
 if (cfg.sources.arbeitsagentur) {
   const terms = [...new Set(cfg.roles.flatMap((r) => [r.title, ...r.synonyms.slice(0, 2)]))];
   await run('arbeitsagentur', () => fetchArbeitsagentur(fetch, { terms, city: cfg.location.city, radiusKm: cfg.location.radiusKm, maxAgeDays: cfg.scoring.maxAgeDays }));
+}
+
+const companiesPath = join(dir, 'radar/companies.json');
+const companyCache = read<CompanyCache>(companiesPath, {});
+if (cfg.sources.companyFeeds && cfg.watchlist.length) {
+  try {
+    const r = await fetchWatchlist(fetch, cfg.watchlist, companyCache);
+    all.push(...r.jobs);
+    sources.push({ name: 'firmen-feeds', ok: true, count: r.jobs.length, error: r.errors.length ? `${r.found} Firmen mit Feed, ${r.errors.length} Fehler` : `${r.found} Firmen mit Feed` });
+  } catch (e) {
+    sources.push({ name: 'firmen-feeds', ok: false, count: 0, error: (e as Error).message });
+  }
+  mkdirSync(join(dir, 'radar'), { recursive: true });
+  writeFileSync(companiesPath, JSON.stringify(companyCache, null, 1));
 }
 
 const seenPath = join(dir, 'radar/seen.json');

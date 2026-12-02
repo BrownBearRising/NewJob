@@ -7,7 +7,7 @@ export interface RoleCfg {
 export interface WatchCompany {
   name: string;
   careerUrl?: string;
-  ats?: string; // wird sonst automatisch erkannt
+  ats?: string; // (reserviert) wird sonst automatisch erkannt
 }
 export interface RadarConfig {
   version: 1;
