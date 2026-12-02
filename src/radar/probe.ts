@@ -17,8 +17,10 @@ const tryFetch = async (url: string, init: RequestInit = {}) => {
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+const only = process.env.PROBE_ONLY?.split(',').map((x) => x.trim()).filter(Boolean);
 const result: Record<string, unknown> = {};
 for (const [name, c] of Object.entries(cand)) {
+  if (only?.length && !only.includes(name)) continue;
   const r: Record<string, unknown> = {};
   // SmartRecruiters
   for (const id of c.sr ?? []) {
@@ -73,7 +75,12 @@ for (const [name, c] of Object.entries(cand)) {
       const page = await tryFetch(sample);
       await pause(300);
       if (page?.ok) {
-        const jp = parseJobPosting(await page.text());
+        const html = await page.text();
+        if (process.env.PROBE_SAMPLES) {
+          mkdirSync(join(dir, 'radar/probe-samples'), { recursive: true });
+          writeFileSync(join(dir, 'radar/probe-samples', name.replace(/[^\w]+/g, '_') + '.html'), html.slice(0, 200_000));
+        }
+        const jp = parseJobPosting(html);
         jsonld = !!jp;
         sampleTitle = jp?.title;
       }
@@ -85,4 +92,4 @@ for (const [name, c] of Object.entries(cand)) {
   console.log(name, JSON.stringify(r));
 }
 mkdirSync(join(dir, 'radar'), { recursive: true });
-writeFileSync(join(dir, 'radar/probe.json'), JSON.stringify({ at: new Date().toISOString(), result }, null, 1));
+writeFileSync(join(dir, only?.length ? 'radar/probe-partial.json' : 'radar/probe.json'), JSON.stringify({ at: new Date().toISOString(), result }, null, 1));
