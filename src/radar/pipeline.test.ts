@@ -4,6 +4,7 @@ import fixture from './fixtures/arbeitnow.json';
 import { mapArbeitnow } from './adapters/arbeitnow';
 import { mapArbeitsagentur } from './adapters/arbeitsagentur';
 import baFixture from './fixtures/arbeitsagentur.json';
+import baDetail from './fixtures/arbeitsagentur-detail.json';
 import type { RadarConfig } from './config';
 import { distanceKm } from './geo';
 import { dedupe, evaluate, parseSalaryMax, rank, titleMatch } from './pipeline';
@@ -87,6 +88,15 @@ describe('evaluate/rank', () => {
 });
 
 describe('Adapter-Mapping', () => {
+  it('Detail-Volltext verbessert Skill-Abgleich', () => {
+    const j = mapArbeitsagentur((baFixture as any).ergebnisliste[0]);
+    j.publishedAt = '2026-08-20T08:00:00Z';
+    const now = Date.parse('2026-08-21T08:00:00Z');
+    const before = evaluate(j, cfg, now).score;
+    j.description = (baDetail as any).stellenangebotsBeschreibung + ' Scrum Jira ISTQB CI/CD';
+    expect(evaluate(j, cfg, now).score).toBeGreaterThan(before);
+    expect(j.ref).toBe('10001-1000276441-S');
+  });
   it('Arbeitnow-Fixture (echte Antwort)', () => {
     const jobs = (fixture as { data: Parameters<typeof mapArbeitnow>[0][] }).data.map((j) => mapArbeitnow(j));
     expect(jobs).toHaveLength(6);

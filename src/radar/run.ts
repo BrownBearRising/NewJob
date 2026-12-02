@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fetchArbeitnow } from './adapters/arbeitnow';
-import { fetchArbeitsagentur } from './adapters/arbeitsagentur';
+import { fetchArbeitsagentur, fetchArbeitsagenturDetail } from './adapters/arbeitsagentur';
 import { validateConfig, type RadarConfig } from './config';
 import { rank } from './pipeline';
 import type { Inbox, Job, SourceStatus } from './types';
@@ -36,7 +36,28 @@ if (cfg.sources.arbeitsagentur) {
 }
 
 const seenPath = join(dir, 'radar/seen.json');
-const { jobs, seen } = rank(all, cfg, read<Record<string, string>>(seenPath, {}));
+const prevSeen = read<Record<string, string>>(seenPath, {});
+let { jobs, seen } = rank(all, cfg, prevSeen);
+
+// Zweite Stufe: Volltext der besten Arbeitsagentur-Treffer nachladen und neu bewerten
+const DETAIL_MAX = 40;
+const todo = jobs.filter((j) => j.source === 'arbeitsagentur' && j.ref && !j.fullText).slice(0, DETAIL_MAX);
+let enriched = 0;
+for (const j of todo) {
+  try {
+    const text = await fetchArbeitsagenturDetail(fetch, j.ref!);
+    if (text) {
+      j.description = text;
+      j.fullText = true;
+      enriched++;
+    }
+  } catch {
+    /* einzelne Fehler ignorieren */
+  }
+  await new Promise((res) => setTimeout(res, 800));
+}
+if (enriched) ({ jobs, seen } = rank(all, cfg, prevSeen));
+console.log(`Volltext nachgeladen: ${enriched}/${todo.length}`);
 mkdirSync(join(dir, 'radar'), { recursive: true });
 const inbox: Inbox = { generatedAt: new Date().toISOString(), sources, jobs };
 writeFileSync(join(dir, 'radar/inbox.json'), JSON.stringify(inbox, null, 1));

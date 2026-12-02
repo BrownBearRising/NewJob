@@ -39,6 +39,7 @@ export function mapArbeitsagentur(i: BaItem, now = new Date().toISOString()): Jo
     description: [i.hauptberuf, ...(i.alleBerufe ?? [])].filter(Boolean).join(', '),
     publishedAt: pub ? new Date(pub).toISOString() : now,
     firstSeen: now,
+    ref: i.referenznummer,
     distanceKm: i.entfernung,
     salaryMin: gv,
     salaryMax: gb,
@@ -68,4 +69,15 @@ export async function fetchArbeitsagentur(
     await new Promise((res) => setTimeout(res, 1000));
   }
   return out;
+}
+
+/** Volltext zu einer Anzeige (nur für die besten Treffer, um die Schnittstelle zu schonen). */
+export async function fetchArbeitsagenturDetail(fetcher: Fetcher, ref: string): Promise<string | undefined> {
+  const id = btoa(ref);
+  const r = await fetcher(`https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/${id}`, {
+    headers: { 'X-API-Key': 'jobboerse-jobsuche', 'User-Agent': UA },
+  });
+  if (!r.ok) return undefined;
+  const j = (await r.json()) as { stellenangebotsBeschreibung?: string };
+  return j.stellenangebotsBeschreibung?.trim() || undefined;
 }
