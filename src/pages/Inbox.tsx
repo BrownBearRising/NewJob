@@ -113,6 +113,11 @@ export function Inbox() {
             Stand {new Date(data.generatedAt).toLocaleString('de-DE')} ·{' '}
             {data.sources.map((s) => (s.ok ? `${s.name}: ${s.count}` : `${s.name}: ⚠ ${s.error}`)).join(' · ')}
           </p>
+          {data.drops && (
+            <details class="muted" style="margin-bottom:8px"><summary>Warum wurden Anzeigen aussortiert?</summary>
+              <ul>{Object.entries(data.drops).map(([src, r]) => <li><b>{src}</b>: {Object.entries(r).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ')}</li>)}</ul>
+            </details>
+          )}
           <div class="row" style="margin-bottom:12px">
             {(['neu', 'alle', 'gemerkt', 'verworfen'] as const).map((f) => (
               <button class={filter === f ? '' : 'ghost'} onClick={() => setFilter(f)}>{f}</button>

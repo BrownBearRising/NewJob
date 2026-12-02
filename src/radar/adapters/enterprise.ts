@@ -27,15 +27,20 @@ export async function fetchWorkday(fetcher: Fetcher, f: Extract<Feed, { type: 'w
   const now = new Date().toISOString();
   const seen = new Map<string, { title: string; externalPath: string; locationsText?: string; postedOn?: string }>();
   for (const searchText of terms) {
-    const r = await fetcher(`${api}/jobs`, {
+    const req = () => fetcher(`${api}/jobs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': UA },
       body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText }),
     });
+    let r = await req();
+    for (let attempt = 1; r.status === 429 && attempt <= 2; attempt++) {
+      await pause(5000 * attempt); // Ratenbegrenzung: warten und erneut
+      r = await req();
+    }
     if (!r.ok) throw new Error(`workday/${f.tenant}: HTTP ${r.status}`);
     const j = (await r.json()) as { jobPostings?: { title: string; externalPath: string; locationsText?: string; postedOn?: string }[] };
     for (const p of j.jobPostings ?? []) if (p.externalPath) seen.set(p.externalPath, p);
-    await pause(400);
+    await pause(1500);
   }
   const out: Job[] = [];
   let details = 0;
@@ -63,7 +68,7 @@ export async function fetchWorkday(fetcher: Fetcher, f: Extract<Feed, { type: 'w
           if (info?.externalUrl) job.url = info.externalUrl;
         }
         details++;
-        await pause(300);
+        await pause(1000);
       } catch {
         /* ohne Volltext weiter */
       }
@@ -162,6 +167,34 @@ export function parseJobPosting(html: string): { title: string; description: str
   return undefined;
 }
 
+const meta = (html: string, key: string) => {
+  const m = html.match(new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${key}["'][^>]*content=["']([^"']*)["']`, 'i')) ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name|itemprop)=["']${key}["']`, 'i'));
+  return m ? decodeEntities(m[1]).trim() : undefined;
+};
+
+/**
+ * Fallback für Karriereseiten ohne JSON-LD (z. B. SAP SuccessFactors Career Site Builder):
+ * Titel aus og:title, Ort aus „jobGeoLocation“ bzw. Meta-Beschreibung, Text ab itemprop="description".
+ * Nur Seiten mit Stellen-Merkmalen werden akzeptiert.
+ */
+export function parseCareerPage(html: string): ReturnType<typeof parseJobPosting> {
+  const isJob = /itemprop=["']description["']|class=["']jobGeoLocation["']|Stellendetails|job ?details/i.test(html);
+  const title = meta(html, 'og:title') ?? html.match(/itemprop=["']title["'][^>]*>([^<]+)/i)?.[1]?.trim();
+  if (!isJob || !title) return undefined;
+  let location = html.match(/class=["']jobGeoLocation["'][^>]*>([^<]+)/i)?.[1]?.trim() ?? '';
+  const desc = meta(html, 'description') ?? '';
+  if (!location && desc && desc.includes(title)) location = desc.slice(0, desc.indexOf(title)).trim();
+  if (!location) location = desc.match(/Standort\s+([A-ZÄÖÜ][\wäöüß-]+)/)?.[1] ?? '';
+  const i = html.search(/itemprop=["']description["']/i);
+  let body = i >= 0 ? html.slice(i, i + 20000) : html.slice(html.search(/<body/i) || 0);
+  const stop = body.search(/<footer|id=["']similar|class=["']applyOption|<\/main>/i);
+  if (stop > 0) body = body.slice(0, stop);
+  body = body.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ');
+  const dp = meta(html, 'datePosted');
+  const date = dp && !isNaN(new Date(dp).getTime()) ? new Date(dp).toISOString() : undefined;
+  return { title: decodeEntities(title), description: htmlToText(body.replace(/^[^>]*>/, '')).slice(0, 12000), datePosted: date, location, remote: /remote|home\s?office|mobil/i.test(location) };
+}
+
 /** Vorfilter auf URL-Ebene, damit nur passende Anzeigen geladen werden. */
 export function urlMatches(url: string, keywords: string[]): boolean {
   const u = norm(decodeURIComponent(url).replace(/[-_/]+/g, ' '));
@@ -205,7 +238,8 @@ export async function fetchSitemap(
     if (fresh >= (opts.maxNew ?? 25)) continue;
     fresh++;
     try {
-      const jp = parseJobPosting(await get(url));
+      const html = await get(url);
+      const jp = parseJobPosting(html) ?? parseCareerPage(html);
       cache[url] = jp ? { ...base('karriereseite', jp.company || company, now), company, title: jp.title, location: jp.location ?? '', remote: !!jp.remote, url, description: jp.description, fullText: true, publishedAt: jp.datePosted ? new Date(jp.datePosted).toISOString() : now } : null;
       if (cache[url]) out.push(cache[url]!);
     } catch {

@@ -44,6 +44,7 @@ export interface SourceStatus {
 }
 export interface Inbox {
   generatedAt: string;
+  drops?: Record<string, Record<string, number>>; // Warum Anzeigen ausgefiltert wurden, je Quelle
   sources: SourceStatus[];
   jobs: Job[];
 }

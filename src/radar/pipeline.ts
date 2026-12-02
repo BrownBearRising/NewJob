@@ -148,12 +148,18 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
   return { keep: score >= cfg.scoring.thresholds.show, drop: score < cfg.scoring.thresholds.show ? 'Score zu niedrig' : undefined, score, reasons, distanceKm: dist, flags };
 }
 
-export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>, nowIso = new Date().toISOString()): { jobs: Job[]; seen: Record<string, string> } {
+export type DropStats = Record<string, Record<string, number>>;
+export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>, nowIso = new Date().toISOString()): { jobs: Job[]; seen: Record<string, string>; drops: DropStats } {
   const out: Job[] = [];
   const nextSeen = { ...seen };
+  const drops: DropStats = {};
   for (const j of dedupe(jobs)) {
     const v = evaluate(j, cfg, Date.parse(nowIso));
-    if (!v.keep) continue;
+    if (!v.keep) {
+      const why = (v.drop ?? 'unbekannt').replace(/\d+ km entfernt/, 'zu weit entfernt').replace(/Ort „.*“ nicht im Radius/, 'Ort nicht im Radius').replace(/Ausland \(.*\)/, 'Ausland').replace(/Muss-Skill fehlt: .*/, 'Muss-Skill fehlt');
+      (drops[j.source] ??= {})[why] = (drops[j.source][why] ?? 0) + 1;
+      continue;
+    }
     j.isNew = !seen[j.id];
     j.firstSeen = seen[j.id] ?? nowIso;
     nextSeen[j.id] = j.firstSeen;
@@ -161,5 +167,5 @@ export function rank(jobs: Job[], cfg: RadarConfig, seen: Record<string, string>
     out.push(j);
   }
   out.sort((a, b) => (b.score! - a.score!) || b.publishedAt.localeCompare(a.publishedAt));
-  return { jobs: out, seen: nextSeen };
+  return { jobs: out, seen: nextSeen, drops };
 }

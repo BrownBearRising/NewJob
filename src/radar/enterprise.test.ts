@@ -65,3 +65,13 @@ describe('Sitemap + JSON-LD', () => {
     expect(calls.length).toBe(n + 1); // nur Sitemap, Seite aus Cache
   });
 });
+
+describe('Karriereseite ohne JSON-LD (SuccessFactors-Stil)', () => {
+  it('liest Titel, Ort, Datum, Text', async () => {
+    const { parseCareerPage } = await import('./adapters/enterprise');
+    const html = `<html><head><title>Testmanager (m/w/d) Stellendetails | ACME</title><meta property="og:title" content="Testmanager (m/w/d)" /><meta name="description" content="München Testmanager (m/w/d), 80331" /><meta itemprop="datePosted" content="Sat Nov 14 02:00:00 UTC 2026"></head><body><span class="jobGeoLocation">München, DE, 80331</span><span itemprop="description"><p>HiL-Tests und Jira</p></span><footer>x</footer></body></html>`;
+    expect(parseCareerPage(html)).toMatchObject({ title: 'Testmanager (m/w/d)', location: 'München, DE, 80331', datePosted: '2026-11-14T02:00:00.000Z' });
+    expect(parseCareerPage(html)!.description).toContain('HiL-Tests');
+    expect(parseCareerPage('<html><meta property="og:title" content="Pressemitteilung"></html>')).toBeUndefined();
+  });
+});
