@@ -1,3 +1,12 @@
+export interface AiResult {
+  fit: number; // 0–100
+  summary: string;
+  matches: string[];
+  missing: string[];
+  flags: string[];
+  recommendation: 'bewerben' | 'prüfen' | 'überspringen';
+  model: string;
+}
 export interface Job {
   id: string;
   source: string;
@@ -16,6 +25,8 @@ export interface Job {
   salaryMax?: number;
   distanceKm?: number;
   score?: number;
+  ai?: AiResult;
+  combined?: number; // Regel-Score und KI-Passung gemischt
   reasons?: string[];
   isNew?: boolean;
 }

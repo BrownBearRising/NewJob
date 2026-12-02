@@ -43,3 +43,5 @@ label.inline input[type=checkbox] { width: auto; }
 .btnlink { padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; display: inline-block; }
 .tabs a { font-size: .8rem; }
 code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
+
+.ai { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: .92rem; }

@@ -100,12 +100,19 @@ export function Inbox() {
                 <li class="card col">
                   <div class="row between">
                     <b><a href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a></b>
-                    <span class={'badge ' + ((j.score ?? 0) >= 70 ? 'hi' : '')}>{j.score}</span>
+                    <span class={'badge ' + ((j.combined ?? j.score ?? 0) >= 70 ? 'hi' : '')}>{j.combined ?? j.score}</span>
                   </div>
                   <div class="muted">
                     {j.company} · {j.location || 'Ort ?'} · {age(j.publishedAt)} · {j.source}
                     {j.isNew && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
                   </div>
+                  {j.ai && (
+                    <div class="ai">
+                      <b>KI {j.ai.fit}</b> · {j.ai.recommendation} – {j.ai.summary}
+                      {j.ai.missing.length > 0 && <div class="muted">Fehlt: {j.ai.missing.join(', ')}</div>}
+                      {j.ai.flags.length > 0 && <div class="error">⚠ {j.ai.flags.join(' · ')}</div>}
+                    </div>
+                  )}
                   <details><summary class="muted">Warum dieser Score?</summary><ul>{j.reasons?.map((r) => <li>{r}</li>)}</ul></details>
                   {t?.reason && <div class="muted">Verworfen: {t.reason}</div>}
                   <div class="row">

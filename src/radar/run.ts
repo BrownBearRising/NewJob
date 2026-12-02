@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fetchArbeitnow } from './adapters/arbeitnow';
 import { fetchArbeitsagentur, fetchArbeitsagenturDetail } from './adapters/arbeitsagentur';
+import { applyAi, type AiCache } from './ai';
 import { fetchWatchlist, type CompanyCache } from './companies';
 import { validateConfig, type RadarConfig } from './config';
 import { rank } from './pipeline';
@@ -73,7 +74,15 @@ for (const j of todo) {
 }
 if (enriched) ({ jobs, seen } = rank(all, cfg, prevSeen));
 console.log(`Volltext nachgeladen: ${enriched}/${todo.length}`);
+// KI-Zweitbewertung (optional)
+const aiPath = join(dir, 'radar/ai-cache.json');
+const aiCache = read<AiCache>(aiPath, {});
+const ai = await applyAi(fetch, process.env.ANTHROPIC_API_KEY, cfg, jobs, aiCache);
+sources.push({ name: 'ki-bewertung', ok: !ai.note?.includes('Fehler'), count: ai.done, error: ai.note });
+if (ai.done) jobs.sort((a, b) => (b.combined ?? b.score!) - (a.combined ?? a.score!));
+
 mkdirSync(join(dir, 'radar'), { recursive: true });
+writeFileSync(aiPath, JSON.stringify(aiCache));
 const inbox: Inbox = { generatedAt: new Date().toISOString(), sources, jobs };
 writeFileSync(join(dir, 'radar/inbox.json'), JSON.stringify(inbox, null, 1));
 writeFileSync(seenPath, JSON.stringify(seen));

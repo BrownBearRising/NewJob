@@ -25,7 +25,7 @@ export interface RadarConfig {
     maxAgeDays: number;
   };
   notify: { inApp: boolean; ntfy: { enabled: boolean; topic: string }; email: { enabled: boolean } };
-  ai: { enabled: boolean; topN: number };
+  ai: { enabled: boolean; topN: number; model?: string; profileNote?: string; weight?: number };
 }
 
 export function validateConfig(c: unknown): string[] {

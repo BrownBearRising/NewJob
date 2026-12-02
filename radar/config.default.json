@@ -37,5 +37,5 @@
     "maxAgeDays": 21
   },
   "notify": { "inApp": true, "ntfy": { "enabled": false, "topic": "" }, "email": { "enabled": false } },
-  "ai": { "enabled": true, "topN": 15 }
+  "ai": { "enabled": true, "topN": 15, "model": "claude-haiku-5-5", "profileNote": "", "weight": 0.4 }
 }
