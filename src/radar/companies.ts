@@ -1,5 +1,6 @@
 import { ATS_LIST, detectFromUrl, fetchCompany, slugCandidates, type Ats } from './adapters/ats';
 import type { WatchCompany } from './config';
+import { fetchSitemap, fetchSmartRecruiters, fetchWorkday, URL_KEYWORDS } from './adapters/enterprise';
 import type { Fetcher, Job } from './types';
 
 export interface CompanyEntry {
@@ -35,14 +36,37 @@ export async function resolveCompany(fetcher: Fetcher, w: WatchCompany, cache: C
   return (cache[w.name] = { checkedAt: new Date(now).toISOString(), note: 'kein öffentlicher Feed gefunden' });
 }
 
-export async function fetchWatchlist(fetcher: Fetcher, watch: WatchCompany[], cache: CompanyCache): Promise<{ jobs: Job[]; found: number; errors: string[] }> {
+export interface WatchCaches {
+  text: Record<string, string>; // Volltexte Workday/SmartRecruiters
+  sitemap: Record<string, Job | null>; // geladene Karriereseiten-Anzeigen
+}
+
+export async function fetchWatchlist(
+  fetcher: Fetcher,
+  watch: WatchCompany[],
+  cache: CompanyCache,
+  opts: { terms?: string[]; caches?: WatchCaches } = {},
+): Promise<{ jobs: Job[]; found: number; errors: string[] }> {
   const jobs: Job[] = [];
   const errors: string[] = [];
+  const caches = opts.caches ?? { text: {}, sitemap: {} };
+  const terms = opts.terms ?? [];
   let found = 0;
   for (const w of watch) {
-    const e = await resolveCompany(fetcher, w, cache);
-    if (!e.ats || !e.slug) continue;
     try {
+      if (w.feed) {
+        const f = w.feed;
+        const got =
+          f.type === 'workday' ? await fetchWorkday(fetcher, f, w.name, terms, { textCache: caches.text })
+          : f.type === 'smartrecruiters' ? await fetchSmartRecruiters(fetcher, f, w.name, terms, { textCache: caches.text })
+          : await fetchSitemap(fetcher, f, w.name, URL_KEYWORDS, caches.sitemap);
+        jobs.push(...got);
+        found++;
+        await pause(500);
+        continue;
+      }
+      const e = await resolveCompany(fetcher, w, cache);
+      if (!e.ats || !e.slug) continue;
       jobs.push(...(await fetchCompany(fetcher, e.ats, e.slug, w.name)));
       found++;
     } catch (x) {

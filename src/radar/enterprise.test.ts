@@ -1,0 +1,67 @@
+// Synthetische Fixtures nach dokumentierter/üblicher Struktur (keine Live-Antworten).
+import { describe, expect, it } from 'vitest';
+import { fetchSitemap, fetchSmartRecruiters, fetchWorkday, parseJobPosting, sitemapUrls, urlMatches, workdayPostedOn } from './adapters/enterprise';
+
+const ok = (body: unknown, text?: string) => ({ ok: true, status: 200, json: async () => body, text: async () => text ?? JSON.stringify(body) }) as Response;
+
+describe('Workday', () => {
+  it('postedOn', () => {
+    const now = new Date('2026-12-10T12:00:00Z');
+    expect(workdayPostedOn('Posted Today', now).slice(0, 10)).toBe('2026-12-10');
+    expect(workdayPostedOn('Posted Yesterday', now).slice(0, 10)).toBe('2026-12-09');
+    expect(workdayPostedOn('Posted 3 Days Ago', now).slice(0, 10)).toBe('2026-12-07');
+    expect(workdayPostedOn('Posted 30+ Days Ago', now).slice(0, 10)).toBe('2026-11-10');
+  });
+  it('Suche + Detail, Text-Cache', async () => {
+    const calls: string[] = [];
+    const f = (async (u: string) => {
+      calls.push(u);
+      if (u.endsWith('/jobs')) return ok({ total: 1, jobPostings: [{ title: 'Test Manager', externalPath: '/job/Munich/Test-Manager_R1', locationsText: 'Munich', postedOn: 'Posted Today' }] });
+      return ok({ jobPostingInfo: { jobDescription: '<p>HiL Jira</p>', location: 'München', externalUrl: 'https://x/ext' } });
+    }) as never;
+    const cache: Record<string, string> = {};
+    const [j] = await fetchWorkday(f, { type: 'workday', host: 'acme.wd3.myworkdayjobs.com', tenant: 'acme', site: 'External' }, 'ACME', ['Testmanager'], { textCache: cache });
+    expect(j).toMatchObject({ title: 'Test Manager', location: 'München', description: 'HiL Jira', fullText: true, url: 'https://x/ext' });
+    expect(calls[0]).toBe('https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/External/jobs');
+    const n = calls.length;
+    await fetchWorkday(f, { type: 'workday', host: 'acme.wd3.myworkdayjobs.com', tenant: 'acme', site: 'External' }, 'ACME', ['Testmanager'], { textCache: cache });
+    expect(calls.length).toBe(n + 1); // nur Suche, Detail aus Cache
+  });
+});
+
+describe('SmartRecruiters', () => {
+  it('Liste + Detail', async () => {
+    const f = (async (u: string) =>
+      u.includes('postings?') ? ok({ content: [{ id: '744', name: 'Testkoordinator', releasedDate: '2026-12-01T00:00:00Z', location: { city: 'München', region: 'BY' } }] })
+      : ok({ jobAd: { sections: { jobDescription: { title: 'Aufgaben', text: '<p>Tests</p>' } } }, postingUrl: 'https://jobs.smartrecruiters.com/BoschGroup/744-x' })) as never;
+    const [j] = await fetchSmartRecruiters(f, { type: 'smartrecruiters', id: 'BoschGroup' }, 'Bosch', ['Test']);
+    expect(j).toMatchObject({ title: 'Testkoordinator', location: 'München, BY', fullText: true, url: 'https://jobs.smartrecruiters.com/BoschGroup/744-x' });
+    expect(j.description).toContain('Tests');
+  });
+});
+
+describe('Sitemap + JSON-LD', () => {
+  const page = `<html><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization"},{"@type":"JobPosting","title":"Systemtest Ingenieur (m/w/d)","description":"&lt;p&gt;HiL-Tests&lt;/p&gt;","datePosted":"2026-12-01","hiringOrganization":{"name":"ACME AG"},"jobLocation":{"address":{"addressLocality":"München","postalCode":"80331"}}}]}</script></html>`;
+  it('parseJobPosting', () => {
+    expect(parseJobPosting(page)).toMatchObject({ title: 'Systemtest Ingenieur (m/w/d)', description: 'HiL-Tests', company: 'ACME AG', location: '80331 München' });
+    expect(parseJobPosting('<html></html>')).toBeUndefined();
+  });
+  it('sitemap index, Vorfilter, Cache', async () => {
+    expect(sitemapUrls('<sitemapindex><sitemap><loc>https://a/s1.xml</loc></sitemap></sitemapindex>').sitemaps).toEqual(['https://a/s1.xml']);
+    expect(urlMatches('https://a/job/Systemtest-Ingenieur/123', ['test'])).toBe(true);
+    expect(urlMatches('https://a/job/Koch/124', ['test'])).toBe(false);
+    const calls: string[] = [];
+    const f = (async (u: string) => {
+      calls.push(u);
+      if (u.endsWith('sitemap.xml')) return ok(null, '<urlset><url><loc>https://a/job/Systemtest-Ingenieur/123</loc></url><url><loc>https://a/job/Koch/124</loc></url></urlset>');
+      return ok(null, page);
+    }) as never;
+    const cache = {};
+    const jobs = await fetchSitemap(f, { type: 'sitemap', url: 'https://a/sitemap.xml' }, 'ACME', ['test'], cache);
+    expect(jobs).toHaveLength(1);
+    expect(calls).not.toContain('https://a/job/Koch/124');
+    const n = calls.length;
+    await fetchSitemap(f, { type: 'sitemap', url: 'https://a/sitemap.xml' }, 'ACME', ['test'], cache);
+    expect(calls.length).toBe(n + 1); // nur Sitemap, Seite aus Cache
+  });
+});

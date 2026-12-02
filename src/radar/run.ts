@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { fetchArbeitnow } from './adapters/arbeitnow';
 import { fetchArbeitsagentur, fetchArbeitsagenturDetail } from './adapters/arbeitsagentur';
 import { applyAi, type AiCache } from './ai';
-import { fetchWatchlist, type CompanyCache } from './companies';
+import { fetchWatchlist, type CompanyCache, type WatchCaches } from './companies';
+import { termsFromRoles } from './adapters/enterprise';
 import { validateConfig, type RadarConfig } from './config';
 import { pushTopHits } from './notify';
 import { rank } from './pipeline';
@@ -42,9 +43,13 @@ const companiesPath = join(dir, 'radar/companies.json');
 const companyCache = read<CompanyCache>(companiesPath, {});
 if (cfg.sources.companyFeeds && cfg.watchlist.length) {
   try {
-    const r = await fetchWatchlist(fetch, cfg.watchlist, companyCache);
+    const caches: WatchCaches = { text: read(join(dir, 'radar/portal-text-cache.json'), {}), sitemap: read(join(dir, 'radar/sitemap-cache.json'), {}) };
+    const r = await fetchWatchlist(fetch, cfg.watchlist, companyCache, { terms: termsFromRoles(cfg.roles), caches });
+    mkdirSync(join(dir, 'radar'), { recursive: true });
+    writeFileSync(join(dir, 'radar/portal-text-cache.json'), JSON.stringify(caches.text));
+    writeFileSync(join(dir, 'radar/sitemap-cache.json'), JSON.stringify(caches.sitemap));
     all.push(...r.jobs);
-    sources.push({ name: 'firmen-feeds', ok: true, count: r.jobs.length, error: r.errors.length ? `${r.found} Firmen mit Feed, ${r.errors.length} Fehler` : `${r.found} Firmen mit Feed` });
+    sources.push({ name: 'firmen-feeds', ok: true, count: r.jobs.length, error: r.errors.length ? `${r.found} Firmen mit Feed, ${r.errors.length} Fehler: ${r.errors.slice(0, 3).join('; ')}` : `${r.found} Firmen mit Feed` });
   } catch (e) {
     sources.push({ name: 'firmen-feeds', ok: false, count: 0, error: (e as Error).message });
   }

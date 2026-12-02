@@ -8,8 +8,10 @@ export interface WatchCompany {
   name: string;
   careerUrl?: string;
   ats?: string; // (reserviert) wird sonst automatisch erkannt
+  feed?: Feed; // Karriereportal großer Firmen (Workday, SmartRecruiters, Sitemap)
 }
 import type { CompanyPrefs } from './companyType';
+import type { Feed } from './adapters/enterprise';
 
 export interface RadarConfig {
   companies?: CompanyPrefs;
