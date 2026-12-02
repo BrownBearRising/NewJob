@@ -3,7 +3,8 @@
 name: Job-Radar
 on:
   schedule:
-    - cron: "17 5,10,15 * * 1-5" # UTC; GitHub kann Läufe verzögern
+    - cron: "17 5-19 * * 1-5" # werktags stündlich ca. 6–20 Uhr (UTC-Angabe)
+    - cron: "17 8,15 * * 0,6" # Wochenende 2×
   workflow_dispatch:
 permissions:
   contents: write
@@ -33,5 +34,5 @@ jobs:
         run: |
           git config user.name "radar-bot"
           git config user.email "radar-bot@users.noreply.github.com"
-          git add radar/inbox.json radar/seen.json radar/companies.json radar/ai-cache.json
+          git add radar/inbox.json radar/seen.json radar/companies.json radar/ai-cache.json radar/details-cache.json
           git diff --staged --quiet || git commit -m "radar: $(date -u +%F\ %H:%M)" && git push
