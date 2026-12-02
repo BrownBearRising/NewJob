@@ -5,6 +5,8 @@ import { useDocs } from '../hooks';
 import { list, remove, save } from '../store';
 import { deleteFile, getFile, loadConfig } from '../sync';
 import type { Job } from './Jobs';
+import { Letters, Mappe } from './Letter';
+import type { LetterTemplate } from '../cv/letter';
 
 const val = (e: Event) => (e.target as HTMLInputElement).value;
 const MASTER_ID = 'cv-master';
@@ -64,9 +66,19 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
       if (!c) return setMsg('Sync nicht eingerichtet.');
       const f = await getFile(c, IMPORT_PATH);
       if (!f) return setMsg(`Keine Datei ${IMPORT_PATH} im Daten-Repo gefunden.`);
-      const n = { ...emptyMaster(), ...JSON.parse(f.text) } as MasterCv;
+      const raw = JSON.parse(f.text) as MasterCv & { variants?: CvVariant[]; letterTemplate?: LetterTemplate };
+      const { variants: vs, letterTemplate, ...rest } = raw;
+      const n = { ...emptyMaster(), ...rest } as MasterCv;
       if (!n.name) throw new Error('Datei ungültig');
       replace(n);
+      if (vs?.length) {
+        const existing = await list<CvVariant>('cv-variant');
+        for (const v of vs) {
+          const old = existing.find((x) => x.name === v.name);
+          await save<CvVariant>('cv-variant', { name: v.name, headline: v.headline, summaryId: v.summaryId, hidden: v.hidden ?? {} }, old?.id);
+        }
+      }
+      if (letterTemplate) await save('letter-template', letterTemplate, 'letter-template');
       setMsg('Importiert und verschlüsselt gespeichert. Die Klartext-Datei im Repo kannst du jetzt löschen (Button unten).');
     } catch (e) {
       setMsg('Fehler: ' + (e as Error).message);
@@ -189,7 +201,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
   );
 }
 
-function Sheet({ m, v }: { m: MasterCv; v: CvVariant }) {
+export function Sheet({ m, v }: { m: MasterCv; v: CvVariant }) {
   const on = (id: string) => !v.hidden[id];
   const sum = m.summaries.find((s) => s.id === v.summaryId) ?? m.summaries[0];
   const per = (a: string, b: string) => [a, b].filter(Boolean).join(' – ');
@@ -289,7 +301,7 @@ function VariantEditor({ m }: { m: MasterCv }) {
 
 export function Cv() {
   const { m, update, replace } = useMaster();
-  const [tab, setTab] = useState<'variant' | 'master'>('variant');
+  const [tab, setTab] = useState<'variant' | 'master' | 'letter' | 'mappe'>('variant');
   if (!m) return null;
   return (
     <section>
@@ -297,9 +309,14 @@ export function Cv() {
       <div class="row no-print" style="margin-bottom:12px">
         <button class={tab === 'variant' ? '' : 'ghost'} onClick={() => setTab('variant')}>Varianten & Vorschau</button>
         <button class={tab === 'master' ? '' : 'ghost'} onClick={() => setTab('master')}>Master bearbeiten</button>
+        <button class={tab === 'letter' ? '' : 'ghost'} onClick={() => setTab('letter')}>Anschreiben</button>
+        <button class={tab === 'mappe' ? '' : 'ghost'} onClick={() => setTab('mappe')}>Mappe</button>
         <a href="#/analyse" class="btnlink">📊 Analyse Anzeigen ↔ Lebenslauf</a>
       </div>
-      {tab === 'master' ? <MasterEditor m={m} update={update} replace={replace} /> : <VariantEditor m={m} />}
+      {tab === 'master' && <MasterEditor m={m} update={update} replace={replace} />}
+      {tab === 'variant' && <VariantEditor m={m} />}
+      {tab === 'letter' && <Letters m={m} />}
+      {tab === 'mappe' && <Mappe m={m} />}
     </section>
   );
 }

@@ -59,3 +59,8 @@ code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
 
 .arow { padding: 8px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .arow:first-of-type { border-top: 0; }
+
+.letter-sheet { font-size: 11pt; } .letter-sheet p { margin: 0 0 10px; }
+.l-sender { font-size: 10pt; } .l-addr { margin: 18px 0 !important; min-height: 4.5em; } .l-date { text-align: right; } .l-subj { margin-top: 14px !important; }
+.l-par { text-align: left; hyphens: auto; } .l-close { margin-top: 16px !important; }
+@media print { .page-break { break-before: page; } .letter-sheet { padding: 0; } }

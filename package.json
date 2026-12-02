@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "dexie": "^4.0.10",
+    "pdf-lib": "^1.17.1",
     "preact": "^10.24.3"
   },
   "devDependencies": {
