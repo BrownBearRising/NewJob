@@ -5,6 +5,7 @@ import { LockScreen } from './pages/LockScreen';
 import { Dashboard } from './pages/Dashboard';
 import { Jobs } from './pages/Jobs';
 import { Inbox } from './pages/Inbox';
+import { Cv } from './pages/Cv';
 import { RadarSettings } from './pages/RadarSettings';
 import { Settings } from './pages/Settings';
 
@@ -47,12 +48,13 @@ export function App() {
     ['/', 'Übersicht'],
     ['/inbox', 'Inbox'],
     ['/jobs', 'Bewerbungen'],
+    ['/cv', 'Lebenslauf'],
     ['/settings', 'Einstellungen'],
   ] as const;
 
   return (
     <div class="shell">
-      <header class="top">
+      <header class="top no-print">
         <strong>Bewerbungs-Manager</strong>
         <button class="ghost" onClick={lock} aria-label="Sperren">🔒 Sperren</button>
       </header>
@@ -61,9 +63,10 @@ export function App() {
         {route === '/inbox' && <Inbox />}
         {route === '/radar' && <RadarSettings />}
         {route === '/jobs' && <Jobs />}
+        {route === '/cv' && <Cv />}
         {route === '/settings' && <Settings />}
       </main>
-      <nav class="tabs" aria-label="Hauptnavigation">
+      <nav class="tabs no-print" aria-label="Hauptnavigation">
         {nav.map(([href, label]) => (
           <a href={`#${href}`} class={route === href ? 'active' : ''}>{label}</a>
         ))}

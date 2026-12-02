@@ -45,3 +45,14 @@ label.inline input[type=checkbox] { width: auto; }
 code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
 
 .ai { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: .92rem; }
+
+.cv-sheet { background: #fff; color: #111; border: 1px solid var(--line); border-radius: 4px; padding: 24px; margin-top: 12px; font: 11pt/1.4 Arial, Helvetica, sans-serif; max-width: 210mm; }
+.cv-sheet h1 { font-size: 20pt; margin: 0; } .cv-sheet h2 { font-size: 12pt; border-bottom: 1px solid #999; margin: 14px 0 6px; text-transform: none; }
+.cv-sheet p { margin: 2px 0; } .cv-sheet ul { margin: 2px 0 8px; padding-left: 18px; } .cv-sheet li { margin: 1px 0; }
+.cv-head { font-size: 12pt; color: #333; } .cv-contact { color: #333; font-size: 10pt; } .cv-role { margin-top: 8px !important; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; } .shell { padding: 0; max-width: none; }
+  .cv-sheet { border: 0; padding: 0; margin: 0; max-width: none; }
+  @page { size: A4; margin: 16mm; }
+}

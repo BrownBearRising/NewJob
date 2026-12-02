@@ -1,0 +1,304 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { checkCv } from '../cv/checks';
+import { cvToText, emptyMaster, fileBase, uid, type Bullet, type CvVariant, type MasterCv } from '../cv/model';
+import { useDocs } from '../hooks';
+import { list, remove, save } from '../store';
+import { deleteFile, getFile, loadConfig } from '../sync';
+import type { Job } from './Jobs';
+
+const val = (e: Event) => (e.target as HTMLInputElement).value;
+const MASTER_ID = 'cv-master';
+const IMPORT_PATH = 'import/master-cv.json';
+
+function useMaster() {
+  const [m, setM] = useState<MasterCv | null>(null);
+  const loaded = useRef(false);
+  useEffect(() => {
+    list<MasterCv>('cv-master').then((d) => {
+      setM(d[0] ? { ...emptyMaster(), ...d[0] } : emptyMaster());
+      loaded.current = true;
+    });
+  }, []);
+  const timer = useRef<number>();
+  const update = (fn: (m: MasterCv) => void) => {
+    setM((old) => {
+      const n = structuredClone(old!);
+      fn(n);
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => void save('cv-master', n, MASTER_ID), 500);
+      return n;
+    });
+  };
+  const replace = (n: MasterCv) => {
+    setM(n);
+    void save('cv-master', n, MASTER_ID);
+  };
+  return { m, update, replace };
+}
+
+type Upd = (fn: (m: MasterCv) => void) => void;
+
+function Field({ label, value, onInput, area }: { label: string; value: string; onInput: (v: string) => void; area?: boolean }) {
+  return <label>{label}{area ? <textarea rows={3} value={value} onInput={(e) => onInput(val(e))} /> : <input value={value} onInput={(e) => onInput(val(e))} />}</label>;
+}
+
+function Bullets({ items, onChange }: { items: Bullet[]; onChange: (b: Bullet[]) => void }) {
+  return (
+    <div>
+      {items.map((b, i) => (
+        <div class="row">
+          <textarea rows={2} value={b.text} style="flex:1" onInput={(e) => onChange(items.map((x, j) => (j === i ? { ...x, text: val(e) } : x)))} />
+          <button class="ghost" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Punkt löschen">✕</button>
+        </div>
+      ))}
+      <button class="ghost" onClick={() => onChange([...items, { id: uid(), text: '' }])}>+ Stichpunkt</button>
+    </div>
+  );
+}
+
+function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replace: (m: MasterCv) => void }) {
+  const [msg, setMsg] = useState('');
+  const importFromRepo = async () => {
+    try {
+      const c = await loadConfig();
+      if (!c) return setMsg('Sync nicht eingerichtet.');
+      const f = await getFile(c, IMPORT_PATH);
+      if (!f) return setMsg(`Keine Datei ${IMPORT_PATH} im Daten-Repo gefunden.`);
+      const n = { ...emptyMaster(), ...JSON.parse(f.text) } as MasterCv;
+      if (!n.name) throw new Error('Datei ungültig');
+      replace(n);
+      setMsg('Importiert und verschlüsselt gespeichert. Die Klartext-Datei im Repo kannst du jetzt löschen (Button unten).');
+    } catch (e) {
+      setMsg('Fehler: ' + (e as Error).message);
+    }
+  };
+  const deleteImport = async () => {
+    try {
+      const c = await loadConfig();
+      if (!c) return;
+      const f = await getFile(c, IMPORT_PATH);
+      if (!f) return setMsg('Datei ist schon weg.');
+      await deleteFile(c, IMPORT_PATH, f.sha);
+      setMsg('Klartext-Datei im Repo gelöscht (bleibt in der Git-Historie sichtbar, solange du sie nicht bereinigst).');
+    } catch (e) {
+      setMsg('Fehler: ' + (e as Error).message);
+    }
+  };
+  return (
+    <div>
+      <div class="card">
+        <h2>Import</h2>
+        <p class="muted">Einmalig: Lebenslauf aus <code>{IMPORT_PATH}</code> im privaten Daten-Repo laden.</p>
+        <div class="row"><button onClick={importFromRepo}>Aus Daten-Repo importieren</button><button class="ghost" onClick={deleteImport}>Importdatei im Repo löschen</button></div>
+        {msg && <p role="status" class={msg.startsWith('Fehler') ? 'error' : 'muted'}>{msg}</p>}
+      </div>
+
+      <div class="card">
+        <h2>Kopf</h2>
+        <Field label="Name" value={m.name} onInput={(v) => update((x) => (x.name = v))} />
+        <Field label="Standard-Titelzeile" value={m.headline} onInput={(v) => update((x) => (x.headline = v))} />
+        <div class="row">
+          <Field label="E-Mail" value={m.email} onInput={(v) => update((x) => (x.email = v))} />
+          <Field label="Telefon" value={m.phone} onInput={(v) => update((x) => (x.phone = v))} />
+          <Field label="Ort" value={m.city} onInput={(v) => update((x) => (x.city = v))} />
+        </div>
+        <Field label="Links (z. B. LinkedIn)" value={m.links} onInput={(v) => update((x) => (x.links = v))} />
+      </div>
+
+      <div class="card">
+        <h2>Kurzprofile (je Zielrolle eins)</h2>
+        {m.summaries.map((s, i) => (
+          <div class="card">
+            <Field label="Bezeichnung" value={s.label} onInput={(v) => update((x) => (x.summaries[i].label = v))} />
+            <Field label="Text (2–3 Sätze)" area value={s.text} onInput={(v) => update((x) => (x.summaries[i].text = v))} />
+            <button class="ghost" onClick={() => update((x) => x.summaries.splice(i, 1))}>Löschen</button>
+          </div>
+        ))}
+        <button class="ghost" onClick={() => update((x) => x.summaries.push({ id: uid(), label: '', text: '' }))}>+ Kurzprofil</button>
+      </div>
+
+      <div class="card">
+        <h2>Berufserfahrung</h2>
+        {m.experience.map((e, i) => (
+          <div class="card">
+            <Field label="Position" value={e.title} onInput={(v) => update((x) => (x.experience[i].title = v))} />
+            <div class="row">
+              <Field label="Firma" value={e.company} onInput={(v) => update((x) => (x.experience[i].company = v))} />
+              <Field label="Ort" value={e.place} onInput={(v) => update((x) => (x.experience[i].place = v))} />
+              <Field label="Von (MM/JJJJ)" value={e.from} onInput={(v) => update((x) => (x.experience[i].from = v))} />
+              <Field label="Bis" value={e.to} onInput={(v) => update((x) => (x.experience[i].to = v))} />
+            </div>
+            <Bullets items={e.bullets} onChange={(b) => update((x) => (x.experience[i].bullets = b))} />
+            <button class="ghost" onClick={() => update((x) => x.experience.splice(i, 1))}>Station löschen</button>
+          </div>
+        ))}
+        <button class="ghost" onClick={() => update((x) => x.experience.push({ id: uid(), title: '', company: '', place: '', from: '', to: '', bullets: [] }))}>+ Station</button>
+      </div>
+
+      <div class="card">
+        <h2>Projekte</h2>
+        {m.projects.map((p, i) => (
+          <div class="card">
+            <Field label="Titel" value={p.title} onInput={(v) => update((x) => (x.projects[i].title = v))} />
+            <div class="row">
+              <Field label="Rolle" value={p.role} onInput={(v) => update((x) => (x.projects[i].role = v))} />
+              <Field label="Kontext" value={p.context} onInput={(v) => update((x) => (x.projects[i].context = v))} />
+              <Field label="Zeitraum" value={p.period} onInput={(v) => update((x) => (x.projects[i].period = v))} />
+            </div>
+            <Bullets items={p.bullets} onChange={(b) => update((x) => (x.projects[i].bullets = b))} />
+            <button class="ghost" onClick={() => update((x) => x.projects.splice(i, 1))}>Projekt löschen</button>
+          </div>
+        ))}
+        <button class="ghost" onClick={() => update((x) => x.projects.push({ id: uid(), title: '', role: '', context: '', period: '', bullets: [] }))}>+ Projekt</button>
+      </div>
+
+      <div class="card">
+        <h2>Ausbildung</h2>
+        {m.education.map((e, i) => (
+          <div class="card">
+            <div class="row">
+              <Field label="Abschluss" value={e.degree} onInput={(v) => update((x) => (x.education[i].degree = v))} />
+              <Field label="Hochschule/Schule" value={e.school} onInput={(v) => update((x) => (x.education[i].school = v))} />
+              <Field label="Ort" value={e.place} onInput={(v) => update((x) => (x.education[i].place = v))} />
+              <Field label="Von" value={e.from} onInput={(v) => update((x) => (x.education[i].from = v))} />
+              <Field label="Bis" value={e.to} onInput={(v) => update((x) => (x.education[i].to = v))} />
+            </div>
+            <Field label="Detail (z. B. Abschlussarbeit)" value={e.detail} onInput={(v) => update((x) => (x.education[i].detail = v))} />
+            <button class="ghost" onClick={() => update((x) => x.education.splice(i, 1))}>Löschen</button>
+          </div>
+        ))}
+        <button class="ghost" onClick={() => update((x) => x.education.push({ id: uid(), degree: '', school: '', place: '', from: '', to: '', detail: '' }))}>+ Ausbildung</button>
+      </div>
+
+      <div class="card">
+        <h2>Kenntnisse, Zertifikate, Sprachen</h2>
+        {m.skills.map((s, i) => (
+          <div class="row"><input placeholder="Gruppe" value={s.group} onInput={(e) => update((x) => (x.skills[i].group = val(e)))} /><input placeholder="Einträge (Komma)" style="flex:3" value={s.items} onInput={(e) => update((x) => (x.skills[i].items = val(e)))} /><button class="ghost" onClick={() => update((x) => x.skills.splice(i, 1))}>✕</button></div>
+        ))}
+        <button class="ghost" onClick={() => update((x) => x.skills.push({ id: uid(), group: '', items: '' }))}>+ Kenntnisgruppe</button>
+        {m.certs.map((s, i) => (
+          <div class="row"><input placeholder="Zertifikat (nur Erreichtes!)" value={s.text} onInput={(e) => update((x) => (x.certs[i].text = val(e)))} /><button class="ghost" onClick={() => update((x) => x.certs.splice(i, 1))}>✕</button></div>
+        ))}
+        <button class="ghost" onClick={() => update((x) => x.certs.push({ id: uid(), text: '' }))}>+ Zertifikat</button>
+        {m.languages.map((s, i) => (
+          <div class="row"><input placeholder="Sprache: Niveau" value={s.text} onInput={(e) => update((x) => (x.languages[i].text = val(e)))} /><button class="ghost" onClick={() => update((x) => x.languages.splice(i, 1))}>✕</button></div>
+        ))}
+        <button class="ghost" onClick={() => update((x) => x.languages.push({ id: uid(), text: '' }))}>+ Sprache</button>
+      </div>
+    </div>
+  );
+}
+
+function Sheet({ m, v }: { m: MasterCv; v: CvVariant }) {
+  const on = (id: string) => !v.hidden[id];
+  const sum = m.summaries.find((s) => s.id === v.summaryId) ?? m.summaries[0];
+  const per = (a: string, b: string) => [a, b].filter(Boolean).join(' – ');
+  return (
+    <article class="cv-sheet">
+      <h1>{m.name}</h1>
+      <p class="cv-head">{v.headline || m.headline}</p>
+      <p class="cv-contact">{[m.email, m.phone, m.city, m.links].filter(Boolean).join(' | ')}</p>
+      {sum?.text && <><h2>Kurzprofil</h2><p>{sum.text}</p></>}
+      {m.skills.some((s) => on(s.id)) && <><h2>Kenntnisse</h2>{m.skills.filter((s) => on(s.id)).map((s) => <p><b>{s.group}:</b> {s.items}</p>)}</>}
+      {m.experience.some((e) => on(e.id)) && <h2>Berufserfahrung</h2>}
+      {m.experience.filter((e) => on(e.id)).map((e) => (
+        <section><p class="cv-role"><b>{e.title}</b> | {[e.company, e.place].filter(Boolean).join(', ')} | {per(e.from, e.to)}</p><ul>{e.bullets.filter((b) => on(b.id)).map((b) => <li>{b.text}</li>)}</ul></section>
+      ))}
+      {m.projects.some((p) => on(p.id)) && <h2>Ausgewählte Projekte</h2>}
+      {m.projects.filter((p) => on(p.id)).map((p) => (
+        <section><p class="cv-role"><b>{p.title}</b> | {[p.role, p.context].filter(Boolean).join(' | ')} | {p.period}</p><ul>{p.bullets.filter((b) => on(b.id)).map((b) => <li>{b.text}</li>)}</ul></section>
+      ))}
+      {m.education.some((e) => on(e.id)) && <h2>Ausbildung</h2>}
+      {m.education.filter((e) => on(e.id)).map((e) => <p><b>{e.degree}</b> | {[e.school, e.place].filter(Boolean).join(', ')} | {per(e.from, e.to)}{e.detail && <> | {e.detail}</>}</p>)}
+      {m.certs.some((c) => on(c.id)) && <><h2>Zertifikate &amp; Weiterbildung</h2>{m.certs.filter((c) => on(c.id)).map((c) => <p>{c.text}</p>)}</>}
+      {m.languages.some((c) => on(c.id)) && <><h2>Sprachen</h2><p>{m.languages.filter((c) => on(c.id)).map((c) => c.text).join(' | ')}</p></>}
+    </article>
+  );
+}
+
+function VariantEditor({ m }: { m: MasterCv }) {
+  const variants = useDocs<CvVariant>('cv-variant');
+  const jobs = useDocs<Job>('job');
+  const [sel, setSel] = useState<string>('');
+  const [jobText, setJobText] = useState('');
+  const cur = variants.find((x) => x.id === sel) ?? variants[0];
+
+  const create = async () => {
+    const name = prompt('Name der Variante (z. B. „Testmanagement“)', '');
+    if (!name) return;
+    const id = await save<CvVariant>('cv-variant', { name, headline: m.headline, summaryId: m.summaries[0]?.id ?? '', hidden: {} });
+    setSel(id);
+  };
+  const patch = (p: Partial<CvVariant>) => cur && save<CvVariant>('cv-variant', { ...cur, ...p }, cur.id);
+  const toggle = (id: string) => patch({ hidden: { ...cur!.hidden, [id]: !cur!.hidden[id] } });
+
+  const text = useMemo(() => (cur ? cvToText(m, cur) : ''), [m, cur]);
+  const res = useMemo(() => checkCv(text, jobText), [text, jobText]);
+
+  const print = () => {
+    const t = document.title;
+    document.title = fileBase(m);
+    window.print();
+    document.title = t;
+  };
+
+  if (!variants.length || !cur)
+    return <div class="card"><p class="muted">Noch keine Variante. Eine Variante wählt aus dem Master aus, was für eine Rolle/Anzeige passt.</p><button onClick={create}>+ Erste Variante</button></div>;
+
+  const Check = ({ id, label }: { id: string; label: string }) => (
+    <label class="inline"><input type="checkbox" checked={!cur.hidden[id]} onChange={() => toggle(id)} /> {label}</label>
+  );
+
+  return (
+    <div>
+      <div class="card no-print">
+        <div class="row">
+          <select value={cur.id} onChange={(e) => setSel(val(e))}>{variants.map((v) => <option value={v.id}>{v.name}</option>)}</select>
+          <button class="ghost" onClick={create}>+ Neu</button>
+          <button class="ghost" onClick={() => confirm('Variante löschen?') && remove(cur.id)}>Löschen</button>
+        </div>
+        <Field label="Titelzeile dieser Variante" value={cur.headline} onInput={(v) => patch({ headline: v })} />
+        <label>Kurzprofil<select value={cur.summaryId} onChange={(e) => patch({ summaryId: val(e) })}>{m.summaries.map((s) => <option value={s.id}>{s.label || s.text.slice(0, 40)}</option>)}</select></label>
+        <details><summary>Bausteine ein-/ausblenden</summary>
+          {m.skills.map((s) => <div><Check id={s.id} label={`Kenntnisse: ${s.group}`} /></div>)}
+          {m.experience.map((e) => (<div><Check id={e.id} label={`${e.title} – ${e.company}`} />{e.bullets.map((b) => <div style="margin-left:22px"><Check id={b.id} label={b.text.slice(0, 70)} /></div>)}</div>))}
+          {m.projects.map((p) => (<div><Check id={p.id} label={`Projekt: ${p.title}`} />{p.bullets.map((b) => <div style="margin-left:22px"><Check id={b.id} label={b.text.slice(0, 70)} /></div>)}</div>))}
+          {m.education.map((e) => <div><Check id={e.id} label={e.degree} /></div>)}
+          {m.certs.map((c) => <div><Check id={c.id} label={c.text} /></div>)}
+          {m.languages.map((c) => <div><Check id={c.id} label={c.text} /></div>)}
+        </details>
+      </div>
+
+      <div class="card no-print">
+        <h2>Prüfung</h2>
+        <label>Anzeige (aus Bewerbungen wählen oder Text einfügen)
+          <select onChange={(e) => setJobText(jobs.find((j) => j.id === val(e))?.description ?? '')}><option value="">–</option>{jobs.filter((j) => j.description).map((j) => <option value={j.id}>{j.company}: {j.title}</option>)}</select>
+        </label>
+        <textarea rows={3} placeholder="Anzeigentext einfügen…" value={jobText} onInput={(e) => setJobText(val(e))} />
+        <ul>{res.findings.map((f) => <li class={f.severity === 'warn' ? 'error' : 'muted'}>{f.severity === 'ok' ? '✓' : f.severity === 'warn' ? '⚠' : 'ℹ'} {f.text}</li>)}</ul>
+        {res.missing.length > 0 && <p><b>In der Anzeige, aber nicht im Lebenslauf:</b> {res.missing.join(', ')}<br /><span class="muted">Nur ergänzen, wenn du es wirklich kannst.</span></p>}
+        {res.present.length > 0 && <p><b>Passt:</b> {res.present.join(', ')}</p>}
+        <div class="row"><button onClick={print}>Als PDF drucken/speichern</button></div>
+        <p class="muted">Im Druckdialog „Als PDF speichern“ wählen, A4, Ränder Standard, Kopf-/Fußzeilen aus. Das PDF enthält echten Text (ATS-tauglich).</p>
+      </div>
+
+      <Sheet m={m} v={cur} />
+    </div>
+  );
+}
+
+export function Cv() {
+  const { m, update, replace } = useMaster();
+  const [tab, setTab] = useState<'variant' | 'master'>('variant');
+  if (!m) return null;
+  return (
+    <section>
+      <h1 class="no-print">Lebenslauf</h1>
+      <div class="row no-print" style="margin-bottom:12px">
+        <button class={tab === 'variant' ? '' : 'ghost'} onClick={() => setTab('variant')}>Varianten & Vorschau</button>
+        <button class={tab === 'master' ? '' : 'ghost'} onClick={() => setTab('master')}>Master bearbeiten</button>
+      </div>
+      {tab === 'master' ? <MasterEditor m={m} update={update} replace={replace} /> : <VariantEditor m={m} />}
+    </section>
+  );
+}

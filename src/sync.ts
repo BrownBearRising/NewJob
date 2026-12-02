@@ -101,3 +101,12 @@ export async function triggerRadar(c: SyncConfig): Promise<void> {
   if (r.status === 403) throw new Error('Token darf Workflows nicht starten (Berechtigung „Actions: Read and write“).');
   if (!r.ok) throw new Error(`GitHub ${r.status} beim Starten`);
 }
+
+export async function deleteFile(c: SyncConfig, path: string, sha: string): Promise<void> {
+  const r = await fetch(fileUrl(c, path), {
+    method: 'DELETE',
+    headers: { ...headers(c), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: `remove ${path}`, sha, ...(c.branch ? { branch: c.branch } : {}) }),
+  });
+  if (!r.ok) throw new Error(`GitHub ${r.status} beim Löschen von ${path}`);
+}
