@@ -132,13 +132,14 @@ Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/conf
 
 | Baustein | Status |
 |---|---|
-| Konfiguration + Validierung (`src/radar/config.ts`, `radar/config.default.json`) | ✅ |
-| Pipeline: Normalisieren, Dedupe, harte Filter, Score mit Begründung (`src/radar/pipeline.ts`) | ✅ 33 Tests |
-| Arbeitnow-Adapter | ✅ **live getestet** (kein Key, 300 Einträge/Seite, nach Datum sortiert, keine Suchparameter → lokale Filterung) |
-| Bundesagentur-Adapter | ⚠ implementiert nach Doku, **live HTTP 403** („No match found for request“ vom Gateway) → Ursache offen; Fehler wird als Quellenstatus gemeldet |
-| Lauf-Skript (`src/radar/run.ts`) + Workflow-Vorlage (`radar/workflow.example.yml`) | ✅ lokal gelaufen |
-| Inbox-Ansicht + Konfig-Editor in der App | ⏳ nächster Schritt |
-| Firmen-Feeds (Personio, Greenhouse, Lever, …) | ⏳ R2 |
+| Konfiguration, Validierung, Editor in der App | ✅ |
+| Pipeline: Dedupe, harte Filter, Score mit Begründung | ✅ 40 Tests |
+| Arbeitnow-Adapter | ✅ live |
+| Bundesagentur-Adapter (**v6**; v4 liefert 403) inkl. Gehaltsspanne, Homeoffice, Entfernung; Volltext für die besten 40 Treffer, danach Neubewertung | ✅ live |
+| Firmen-Feeds mit Auto-Erkennung (Personio, Greenhouse, Lever, Ashby, Recruitee), Cache in `radar/companies.json` | ✅ Greenhouse (Celonis) und Personio live bestätigt; Lever/Ashby/Recruitee nur nach Doku |
+| Workflow im privaten Daten-Repo (werktags 3×/Tag + „Jetzt prüfen“) | ✅ |
+| Inbox + Radar-Einstellungen in der App | ✅ |
+| Push/E-Mail, KI-Zweitbewertung | ⏳ |
 
-**Erkenntnisse Live-Test:** Arbeitnow liefert 1.500 Anzeigen der letzten Tage (5 Seiten), nach den Filtern bleiben nur wenige passende (Precision hoch, Recall niedrig). Deshalb sind Bundesagentur und Firmen-Feeds für Abdeckung im Raum München wichtig.
-Kinderkrankheiten behoben: Teilwort-Treffer („FSQA Manager“ ≠ „QA Manager“), Akronym „SAFe“ vs. englisch „safe“, ausländische Remote-Stellen (Amsterdam, Zürich …) standardmäßig ausgeblendet (`location.allowAbroad`).
+**Live-Ergebnis erster Lauf:** 437 Anzeigen Bundesagentur, 1.500 Arbeitnow, 266 aus Firmen-Feeds → 52 Treffer.
+**Grenze der Firmen-Feeds:** Von 24 Zielfirmen haben nur Celonis und Personio einen öffentlichen Feed. Konzerne (BMW, Siemens, Infineon, …) nutzen meist Workday/SuccessFactors oder eigene Portale; ihre Stellen kommen großteils über die Bundesagentur. Eigene Karriere-URLs je Firma lassen sich im Radar-Editor eintragen („Name | URL“).
