@@ -12,6 +12,7 @@ als *Merken* oder *Bewerben* markiere, und aus mindestens 1 davon lege ich im Tr
 - `npm test` (Vitest), `npm run typecheck`, `npm run build`
 - Tests sind von der Typprüfung ausgenommen (tsconfig `exclude`).
 - Radar lokal: `DATA_DIR=<Pfad zu NewJob-data> npx tsx src/radar/run.ts`
+- Hook: Nach Änderungen an `.ts`/`.tsx` läuft automatisch `tsc --noEmit` (`.claude/hooks/typecheck.mjs`).
 
 ## Regeln für dieses Repo
 - Das Repo ist **öffentlich**. Persönliche Werte (Gehalt, Zielfirmen, Profil, Lebenslauf-Inhalte)

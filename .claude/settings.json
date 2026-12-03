@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [".claude/hooks/typecheck.mjs"],
+            "timeout": 60,
+            "statusMessage": "Typprüfung (tsc)"
+          }
+        ]
+      }
+    ]
+  }
+}
