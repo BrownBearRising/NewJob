@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { parseJobPosting, sitemapUrls, urlMatches, URL_KEYWORDS } from './adapters/enterprise';
 
 const dir = process.env.DATA_DIR ?? '.';
-const cand = JSON.parse(readFileSync(join(import.meta.dirname, '../../radar/probe-candidates.json'), 'utf8')) as Record<string, { sitemaps?: string[]; workday?: string[]; sites?: string[]; sr?: string[] }>;
+const cand = JSON.parse(readFileSync(join(dir, 'radar/probe-candidates.json'), 'utf8')) as Record<string, { sitemaps?: string[]; workday?: string[]; sites?: string[]; sr?: string[] }>;
 const UA = 'NewJob-Radar/0.1 (persoenliche Nutzung)';
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const tryFetch = async (url: string, init: RequestInit = {}) => {

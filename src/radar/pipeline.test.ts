@@ -53,7 +53,7 @@ describe('evaluate/rank', () => {
     expect(v.reasons.join()).not.toContain('SAFe');
   });
   it('Top-Treffer: Zielfirma, München, frisch', () => {
-    const v = evaluate(mk({}), cfg, NOW.getTime());
+    const v = evaluate(mk({}), { ...cfg, watchlist: [{ name: 'Siemens' }] }, NOW.getTime());
     expect(v.keep).toBe(true);
     expect(v.score).toBeGreaterThanOrEqual(cfg.scoring.thresholds.top);
     expect(v.reasons.join()).toContain('Zielfirma');

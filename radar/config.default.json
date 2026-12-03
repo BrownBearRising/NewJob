@@ -79,7 +79,7 @@
     "remote": "hybrid"
   },
   "salary": {
-    "minEur": 70000,
+    "minEur": 0,
     "strict": false
   },
   "exclude": {
@@ -98,80 +98,7 @@
     "companies": [],
     "staffing": true
   },
-  "watchlist": [
-    {
-      "name": "BMW Group"
-    },
-    {
-      "name": "Siemens"
-    },
-    {
-      "name": "Siemens Mobility"
-    },
-    {
-      "name": "Infineon"
-    },
-    {
-      "name": "Rohde & Schwarz"
-    },
-    {
-      "name": "Airbus Defence and Space"
-    },
-    {
-      "name": "Hensoldt"
-    },
-    {
-      "name": "MTU Aero Engines"
-    },
-    {
-      "name": "Allianz Technology"
-    },
-    {
-      "name": "Munich Re"
-    },
-    {
-      "name": "Giesecke+Devrient"
-    },
-    {
-      "name": "Knorr-Bremse"
-    },
-    {
-      "name": "TÜV SÜD"
-    },
-    {
-      "name": "Nokia"
-    },
-    {
-      "name": "Intel"
-    },
-    {
-      "name": "Texas Instruments"
-    },
-    {
-      "name": "Celonis"
-    },
-    {
-      "name": "Personio"
-    },
-    {
-      "name": "Brainlab"
-    },
-    {
-      "name": "Sixt"
-    },
-    {
-      "name": "Telefónica Deutschland"
-    },
-    {
-      "name": "Vodafone"
-    },
-    {
-      "name": "Siemens Healthineers"
-    },
-    {
-      "name": "KNDS"
-    }
-  ],
+  "watchlist": [],
   "sources": {
     "arbeitsagentur": true,
     "arbeitnow": true,

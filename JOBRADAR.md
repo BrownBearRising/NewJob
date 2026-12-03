@@ -76,6 +76,7 @@ Empfehlungen/Direktkontakt schlagen kalte Bewerbungen (siehe `RESEARCH.md`). Des
 radar/config.json      # Rollen, Synonyme, Orte, Remote, Blacklist, Watchlist, Gewichte, Schwellen (in der App editierbar)
 radar/seen.json        # bereits gesehene IDs (Zustand)
 radar/inbox.json       # aktuelle Treffer inkl. Score + Begründung + Quellenstatus
+radar/probe-candidates.json  # Firmenportale für die Probe (src/radar/probe.ts)
 .github/workflows/radar.yml   # cron 2–3×/Tag + workflow_dispatch
 ```
 - Skript in TypeScript/Node 22, wenige Abhängigkeiten; Quellen als **Adapter** (ein Modul pro Quelle, einheitliches Interface), einzeln testbar mit aufgezeichneten Beispielantworten.
@@ -114,14 +115,14 @@ radar/inbox.json       # aktuelle Treffer inkl. Score + Begründung + Quellensta
 
 ## 9. Festlegungen (Startwerte, alle änderbar)
 
-Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/config.ts`). Später editierbar in der App; die App schreibt `radar/config.json` ins private Daten-Repo.
+Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/config.ts`). Später editierbar in der App; die App schreibt `radar/config.json` ins private Daten-Repo. Persönliche Werte (Gehalt, Zielfirmen) gehören nur dorthin, nie in die öffentlichen Defaults.
 
 | Thema | Startwert |
 |---|---|
 | Rollen | IT-Projektmanagement · Testmanagement · Validation · Systemintegration (je mit Synonymen) |
 | Region | München + 50 km, Hybrid erlaubt |
-| Gehalt | ≥ 70.000 € – **weich**: fehlende Angabe wird nicht bestraft, nur bei genannter Unterschreitung |
-| Zielfirmen | 24 Vorschläge (Automotive, Luft-/Raumfahrt/Defence, Halbleiter, Versicherung, Software); Karriere-Feeds werden automatisch erkannt |
+| Gehalt | kein Mindestwert (0) – **weich**: fehlende Angabe wird nicht bestraft, nur bei genannter Unterschreitung |
+| Zielfirmen | keine; Karriere-Feeds werden automatisch erkannt |
 | Push | alle Kanäle vorbereitet (In-App, ntfy, E-Mail), nur ab Score ≥ 80 |
 | KI-Bewertung | ja, nur Top-15 (Stellentext + knappe Profilzusammenfassung) |
 | Ausgeschlossen | Praktikum, Werkstudent, Ausbildung, Abschlussarbeiten, Zeitarbeit |
@@ -136,10 +137,10 @@ Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/conf
 | Pipeline: Dedupe, harte Filter, Score mit Begründung | ✅ 40 Tests |
 | Arbeitnow-Adapter | ✅ live |
 | Bundesagentur-Adapter (**v6**; v4 liefert 403) inkl. Gehaltsspanne, Homeoffice, Entfernung; Volltext für die besten 40 Treffer, danach Neubewertung | ✅ live |
-| Firmen-Feeds mit Auto-Erkennung (Personio, Greenhouse, Lever, Ashby, Recruitee), Cache in `radar/companies.json` | ✅ Greenhouse (Celonis) und Personio live bestätigt; Lever/Ashby/Recruitee nur nach Doku |
+| Firmen-Feeds mit Auto-Erkennung (Personio, Greenhouse, Lever, Ashby, Recruitee), Cache in `radar/companies.json` | ✅ Greenhouse und Personio live bestätigt; Lever/Ashby/Recruitee nur nach Doku |
 | Workflow im privaten Daten-Repo (werktags 3×/Tag + „Jetzt prüfen“) | ✅ |
 | Inbox + Radar-Einstellungen in der App | ✅ |
 | Push/E-Mail, KI-Zweitbewertung | ⏳ |
 
 **Live-Ergebnis erster Lauf:** 437 Anzeigen Bundesagentur, 1.500 Arbeitnow, 266 aus Firmen-Feeds → 52 Treffer.
-**Grenze der Firmen-Feeds:** Von 24 Zielfirmen haben nur Celonis und Personio einen öffentlichen Feed. Konzerne (BMW, Siemens, Infineon, …) nutzen meist Workday/SuccessFactors oder eigene Portale; ihre Stellen kommen großteils über die Bundesagentur. Eigene Karriere-URLs je Firma lassen sich im Radar-Editor eintragen („Name | URL“).
+**Grenze der Firmen-Feeds:** Von den Zielfirmen haben nur zwei einen öffentlichen Feed. Konzerne nutzen meist Workday/SuccessFactors oder eigene Portale; ihre Stellen kommen großteils über die Bundesagentur. Eigene Karriere-URLs je Firma lassen sich im Radar-Editor eintragen („Name | URL“).
