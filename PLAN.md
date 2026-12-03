@@ -1,6 +1,6 @@
-# Bewerbungs-Manager – Projektplan (v0.2, Entwurf)
+# Bewerbungs-Manager – Projektplan (v0.3)
 
-> Status: Entwurf zum gemeinsamen Durchgehen. Offene Entscheidungen sind mit **[ENTSCHEIDUNG]** markiert.
+> Status: Phase 0 abgeschlossen (Stand 2026-12-03). Offene Entscheidungen stehen in `CLAUDE.md` unter „Offene Entscheidungen“.
 > Recherche-Grundlage: siehe `RESEARCH.md`. **Priorität: Job-Radar (frische, passende Jobs) → siehe `JOBRADAR.md`.** Lebenslauf-Bewertung & ATS: siehe `CV-GUIDE.md`.
 
 ## 0. Getroffene Entscheidungen (Stand 2026-12-01)
@@ -14,9 +14,7 @@
 | Rollen / Branche / Region | Folgen später (Profil-Daten, beeinflussen die Architektur nicht) |
 | Lebenslauf | Wird später geliefert → Import in den Master-CV (JSON-Resume-Format) |
 
-**Passwort-Schutz (App-Sperre):** Ein reines JavaScript-Passwort auf einer statischen Seite versteckt nur die Oberfläche; der Code bleibt öffentlich lesbar und jeder könnte die Sperre umgehen. Echten Schutz bietet nur Verschlüsselung: Die Passphrase leitet per PBKDF2/Argon2 einen Schlüssel ab, der **die lokalen Daten (IndexedDB) und den Sync verschlüsselt**. Ohne Passphrase sind die Daten unlesbar, auch bei gestohlenem Gerät oder Repo-Leak. Zusätzlich: Auto-Sperre nach Inaktivität, `noindex`-Meta, kein Tracking. Die Seite selbst „versteckt“ sich damit nicht – sie zeigt aber keine Daten. Zugriffsschutz für die Seite selbst wäre nur über Cloudflare Access/Netlify-Passwort möglich (**[ENTSCHEIDUNG]**, vermutlich unnötig).
-
-**(Überholt) Hinweis Privat-Repo + Pages:** GitHub Pages aus privaten Repos erfordert einen bezahlten Plan (Pro/Team/Enterprise). Die veröffentlichte Seite ist ohne Enterprise-Zugriffskontrolle **öffentlich erreichbar**. Deshalb: der App-Code enthält nie persönliche Daten; Daten liegen nur im Browser bzw. verschlüsselt im Sync-Speicher. **[ENTSCHEIDUNG]** Hast du einen bezahlten GitHub-Plan? Sonst Alternative: Repo öffentlich (nur generischer Code) oder Hosting über Cloudflare Pages/Netlify.
+**Passwort-Schutz (App-Sperre):** Ein reines JavaScript-Passwort auf einer statischen Seite versteckt nur die Oberfläche; der Code bleibt öffentlich lesbar und jeder könnte die Sperre umgehen. Echten Schutz bietet nur Verschlüsselung: Die Passphrase leitet per PBKDF2/Argon2 einen Schlüssel ab, der **die lokalen Daten (IndexedDB) und den Sync verschlüsselt**. Ohne Passphrase sind die Daten unlesbar, auch bei gestohlenem Gerät oder Repo-Leak. Zusätzlich: Auto-Sperre nach Inaktivität, `noindex`-Meta, kein Tracking. Die Seite selbst „versteckt“ sich damit nicht – sie zeigt aber keine Daten. Zugriffsschutz für die Seite selbst wäre nur über Cloudflare Access/Netlify-Passwort möglich (offen, siehe `CLAUDE.md`; vermutlich unnötig).
 
 **Sync-Konzept (Desktop + Handy, ohne eigenes Backend):**
 1. Primär: **zweites privates Daten-Repo** (z. B. `NewJob-data`) als Speicher. Die App liest/schreibt per GitHub-API mit einem *fine-grained Personal Access Token* (nur dieses Repo, nur Contents). Token liegt nur lokal im Browser.
@@ -50,25 +48,23 @@
 | Bereich | Wahl | Begründung |
 |---|---|---|
 | Sprache | TypeScript | Typsicherheit bei komplexem Datenmodell |
-| Framework | **Preact** (oder React) + Vite | Klein/schnell, riesiges Ökosystem; Alternative: Svelte **[ENTSCHEIDUNG]** |
-| Styling | Tailwind CSS (oder schlankes eigenes CSS) | Schnell, konsistent, Dark Mode |
+| Framework | **Preact** + Vite | Klein/schnell, riesiges Ökosystem |
+| Styling | Schlankes eigenes CSS (`src/styles.css`) | Schnell, konsistent, Dark Mode |
 | Speicher | **IndexedDB via Dexie.js** | Strukturierte Daten, Suche, Dateien (Blobs), weit mehr Platz als localStorage |
 | Routing | Hash-Router | GitHub Pages kennt kein SPA-Fallback |
-| PWA | Service Worker + Manifest | Offline nutzbar, installierbar |
+| PWA | Service Worker + Manifest (noch nicht umgesetzt) | Offline nutzbar, installierbar |
 | PDF | Druck-CSS (`@page`, A4) + optional `pdf-lib` | Saubere, textbasierte (ATS-lesbare) PDFs |
-| Validierung | Zod | Import/Export & Formulare |
-| Tests | Vitest (Unit), Playwright (E2E) | Verlässlich bei Refactoring |
-| CI/CD | GitHub Actions → `gh-pages` Deploy | Automatisch bei Push auf `main` |
-| Qualität | ESLint, Prettier, Lighthouse CI | Accessibility/Performance |
+| Validierung | Eigene Prüffunktionen (z. B. `validateConfig`); Zod noch nicht eingesetzt | Import/Export & Formulare |
+| Tests | Vitest (Unit); Playwright (E2E) noch nicht umgesetzt | Verlässlich bei Refactoring |
+| CI/CD | GitHub Actions → Pages-Deploy (`actions/deploy-pages`) | Automatisch bei Push auf `main` |
+| Qualität | ESLint, Prettier, Lighthouse CI (noch nicht umgesetzt) | Accessibility/Performance |
 | i18n | Deutsch zuerst, Struktur für EN vorbereitet | Bewerbungen ggf. zweisprachig |
 
 **Datenhaltung & Sync (ohne Backend):**
 1. Standard: IndexedDB im Browser.
 2. **Verschlüsseltes Backup** (Web Crypto, AES-GCM, Passphrase) als Datei → Export/Import.
-3. Optional: **File System Access API** (Auto-Speichern in eine Datei, z. B. in Cloud-Ordner; Chromium).
-4. Optional später: Sync in ein **privates** GitHub-Repo/Gist per Token (nur verschlüsselt).
-
-**[ENTSCHEIDUNG]** Ist dein Repo öffentlich? (Code ja, Daten nie – das Tool ist generisch, Daten liegen nur bei dir.)
+3. Optional: **File System Access API** (Auto-Speichern in eine Datei, z. B. in Cloud-Ordner; Chromium) – noch nicht umgesetzt.
+4. **Sync ins private Daten-Repo** `NewJob-data` per Token (nur verschlüsselt, automatisch) – umgesetzt.
 
 ## 4. Datenmodell (Kern)
 
@@ -123,7 +119,7 @@
 
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
-| **0 – Klärung** | Grundentscheidungen (erledigt, s. Abschnitt 0); offen: Pages-Plan/Hosting, Rollen/Region, Lebenslauf | Dieses Dokument final |
+| **0 – Klärung** | Grundentscheidungen (s. Abschnitt 0) – **erledigt** | Dieses Dokument final |
 | **1 – Fundament** | Vite+TS-Setup, Dexie, Routing, mobiles Layout, Deploy, Export/Import, **Spike Sync (GitHub-API)** | Leere App live, Sync-Machbarkeit geklärt |
 | **2 – Tracker (MVP)** | Jobs & Bewerbungen, Kanban/Tabelle, Statuslogik, Erinnerungen, Dashboard, **Kontakte/Netzwerk**, Verschlüsselter Sync | Nutzbar auf Handy + Desktop |
 | **2b – Job-Radar (Priorität)** | Etappen R0–R2 aus `JOBRADAR.md`: Spikes, Actions-Cron im Daten-Repo, BA + Arbeitnow, Inbox-Ansicht, Zielfirmen-Feeds | Täglich frische, bewertete Treffer |
@@ -147,13 +143,6 @@ Jede Phase endet mit: lauffähiger Stand auf GitHub Pages + kurzer Review mit di
 | KI erfindet Inhalte | Guardrails, Diff-Ansicht, Pflicht-Review |
 | Scope-Creep | Strikte Phasen, MVP zuerst |
 
-## 8. Offene Fragen für Phase 0
+## 8. Offene Fragen
 
-1. Zielrolle(n)/Branche/Seniorität? Region & Remote-Wunsch?
-2. Sprache der Bewerbungen: nur Deutsch oder auch Englisch?
-3. Repo öffentlich oder privat (Pages privat = GitHub Pro/Team nötig)?
-4. KI-Unterstützung gewünscht (eigener Anthropic-API-Key) oder erst ohne?
-5. Gerätenutzung: Desktop, Handy oder beides? Mehrere Geräte → Sync-Bedarf?
-6. Vorhandene Unterlagen (CV, Anschreiben) als Ausgangsbasis?
-7. Framework-Präferenz (Preact/React/Svelte) oder Vorgabe „einfach, wartbar“?
-8. Design: eher nüchtern-professionell oder auffälliger?
+Die Fragen aus Phase 0 sind beantwortet (s. Abschnitt 0). Neue offene Entscheidungen stehen in `CLAUDE.md`.

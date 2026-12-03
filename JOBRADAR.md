@@ -8,7 +8,7 @@
 GitHub Pages ist statisch, aber **GitHub Actions** kann als kostenloser Server dienen: ein geplanter Workflow (Cron) im **privaten Daten-Repo** holt Stellen aus offenen Quellen, filtert, bewertet, entfernt Duplikate und schreibt `inbox.json`. Die App lädt diese Datei und zeigt „Neu seit gestern“. Kein CORS-Problem (läuft serverseitig), kein eigenes Backend.
 
 ```
-Quellen ──► Actions (2–3×/Tag) ──► normalisieren → deduplizieren → filtern → bewerten ──► radar/inbox.json
+Quellen ──► Actions (stündlich) ──► normalisieren → deduplizieren → filtern → bewerten ──► radar/inbox.json
                                                                               │
                                                        Push (ntfy/E-Mail) ◄───┘ bei Top-Treffern
 App (Handy/Desktop) ◄── Sync ── Inbox: Neu · Merken · Bewerben · Verwerfen(+Grund) ──► Tracker
@@ -77,7 +77,8 @@ radar/config.json      # Rollen, Synonyme, Orte, Remote, Blacklist, Watchlist, G
 radar/seen.json        # bereits gesehene IDs (Zustand)
 radar/inbox.json       # aktuelle Treffer inkl. Score + Begründung + Quellenstatus
 radar/probe-candidates.json  # Firmenportale für die Probe (src/radar/probe.ts)
-.github/workflows/radar.yml   # cron 2–3×/Tag + workflow_dispatch
+.github/workflows/radar.yml   # werktags stündlich, Wochenende 2× + workflow_dispatch
+.github/workflows/probe.yml   # Portal-Prüfung, nur manuell (workflow_dispatch)
 ```
 - Skript in TypeScript/Node 22, wenige Abhängigkeiten; Quellen als **Adapter** (ein Modul pro Quelle, einheitliches Interface), einzeln testbar mit aufgezeichneten Beispielantworten.
 - Der generische Radar-Code liegt **öffentlich** im Hauptrepo (`radar/`); das Daten-Repo checkt ihn aus. Privat sind nur Konfiguration und Ergebnisse.
@@ -129,18 +130,23 @@ Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/conf
 
 **Noch offen:** Seniorität, konkrete Muss-Skills, Branchenpräferenz, Firmen-Blacklist.
 
-## 10. Stand der Umsetzung (2026-12-02)
+## 10. Stand der Umsetzung (2026-12-03)
 
 | Baustein | Status |
 |---|---|
 | Konfiguration, Validierung, Editor in der App | ✅ |
-| Pipeline: Dedupe, harte Filter, Score mit Begründung | ✅ 40 Tests |
+| Pipeline: Dedupe, harte Filter, Score mit Begründung | ✅ mit Unit-Tests |
 | Arbeitnow-Adapter | ✅ live |
 | Bundesagentur-Adapter (**v6**; v4 liefert 403) inkl. Gehaltsspanne, Homeoffice, Entfernung; Volltext für die besten 40 Treffer, danach Neubewertung | ✅ live |
 | Firmen-Feeds mit Auto-Erkennung (Personio, Greenhouse, Lever, Ashby, Recruitee), Cache in `radar/companies.json` | ✅ Greenhouse und Personio live bestätigt; Lever/Ashby/Recruitee nur nach Doku |
-| Workflow im privaten Daten-Repo (werktags 3×/Tag + „Jetzt prüfen“) | ✅ |
+| Firmenportale großer Arbeitgeber (Workday, SmartRecruiters, Sitemap + JSON-LD, Karriereseiten-Fallback z. B. SuccessFactors) mit Caches; je Zielfirma über das Feld `feed` in `radar/config.json` | ✅ |
+| Portal-Prüfung `src/radar/probe.ts` (Liste `radar/probe-candidates.json` im Daten-Repo, Ergebnis `radar/probe.json`) | ✅ |
+| Arbeitgeber-Klassifizierung (OEM, Konzern, Zulieferer, Dienstleister, Vermittler, Zeitarbeit) mit Bonus/Ausschluss je Typ, Filter in der Inbox | ✅ |
+| Workflow im privaten Daten-Repo (werktags stündlich, Wochenende 2×, + „Jetzt prüfen“) | ✅ |
 | Inbox + Radar-Einstellungen in der App | ✅ |
-| Push/E-Mail, KI-Zweitbewertung | ⏳ |
+| KI-Zweitbewertung der Top-Treffer (Standard: Haiku, Top 15, mit Cache; ohne API-Key übersprungen) | ✅ |
+| Push über ntfy (nur Titel, Firma, Score, Link) | ✅ |
+| E-Mail-Benachrichtigung | ⏳ nur in der Konfiguration vorbereitet |
 
 **Live-Ergebnis erster Lauf:** 437 Anzeigen Bundesagentur, 1.500 Arbeitnow, 266 aus Firmen-Feeds → 52 Treffer.
-**Grenze der Firmen-Feeds:** Von den Zielfirmen haben nur zwei einen öffentlichen Feed. Konzerne nutzen meist Workday/SuccessFactors oder eigene Portale; ihre Stellen kommen großteils über die Bundesagentur. Eigene Karriere-URLs je Firma lassen sich im Radar-Editor eintragen („Name | URL“).
+**Grenze der Firmen-Feeds:** Von den Zielfirmen haben nur zwei einen öffentlichen Feed. Konzerne nutzen meist Workday/SuccessFactors oder eigene Portale; ihre Stellen kommen großteils über die Bundesagentur. Für diese Portale gibt es inzwischen eigene Adapter (siehe Tabelle). Eigene Karriere-URLs je Firma lassen sich im Radar-Editor eintragen („Name | URL“).

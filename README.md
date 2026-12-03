@@ -1,14 +1,23 @@
 # Bewerbungs-Manager
 
 Local-first Web-App (Preact + TypeScript + Vite + Dexie) zur Verwaltung von Bewerbungen. Läuft statisch auf GitHub Pages.
-Siehe `PLAN.md` (Plan) und `RESEARCH.md` (Recherche).
+Siehe `PLAN.md` (Plan), `RESEARCH.md` (Recherche), `JOBRADAR.md` (Job-Radar) und `CV-GUIDE.md` (Lebenslauf & ATS).
 
 ## Entwicklung
 ```bash
 npm install
 npm run dev      # lokaler Server
 npm test         # Unit-Tests
+npm run typecheck  # TypeScript-Prüfung (ohne Tests)
 npm run build    # Produktions-Build nach dist/
+```
+
+## Job-Radar
+Läuft als GitHub Action im privaten Daten-Repo: `radar/workflow.example.yml` dorthin nach `.github/workflows/radar.yml` kopieren. Optionales Secret `ANTHROPIC_API_KEY` für die KI-Bewertung. Lokal:
+```bash
+DATA_DIR=../NewJob-data npx tsx src/radar/run.ts    # liest radar/config.json, schreibt radar/inbox.json + Caches
+DATA_DIR=../NewJob-data npx tsx src/radar/probe.ts  # Portal-Prüfung: liest radar/probe-candidates.json, schreibt radar/probe.json
+# Probe-Optionen: PROBE_ONLY="Firma A,Firma B" (nur diese), PROBE_SAMPLES=1 (Musterseiten nach radar/probe-samples/)
 ```
 
 ## Datenschutz
