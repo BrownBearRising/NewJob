@@ -53,3 +53,14 @@ export function validateConfig(c: unknown): string[] {
   if (t && !(t.show <= t.top && t.top <= t.push)) errs.push('Schwellen: show ≤ top ≤ push');
   return errs;
 }
+
+/** Zielfirmen aus dem Editor-Text: eine pro Zeile, optional „Name | Karriere-URL“.
+ *  Felder, die der Text nicht zeigt (z. B. feed), bleiben bei gleichem Namen aus `prev` erhalten. */
+export function parseWatchlist(text: string, prev: WatchCompany[]): WatchCompany[] {
+  return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [name, careerUrl] = l.split('|').map((x) => x.trim());
+    const w: WatchCompany = { ...prev.find((p) => p.name.toLowerCase() === name.toLowerCase()), name };
+    delete w.careerUrl;
+    return careerUrl ? { ...w, careerUrl } : w;
+  });
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { DEFAULT_CONFIG, loadRadarConfig, saveRadarConfig } from '../radar/client';
-import { validateConfig, type RadarConfig, type RoleCfg } from '../radar/config';
+import { parseWatchlist, validateConfig, type RadarConfig, type RoleCfg } from '../radar/config';
 import { CATEGORIES, CATEGORY_LABEL, DEFAULT_PREFS, type Category } from '../radar/companyType';
 import { loadConfig } from '../sync';
 
@@ -37,6 +37,7 @@ export function RadarSettings() {
   const setRole = (i: number, patch: Partial<RoleCfg>) => up((c) => Object.assign(c.roles[i], patch));
   const wsum = Object.values(cfg.scoring.weights).reduce((a, b) => a + b, 0);
   const errs = validateConfig(cfg);
+  const watchText = cfg.watchlist.map((w) => (w.careerUrl ? `${w.name} | ${w.careerUrl}` : w.name)).join('\n');
 
   const save = async () => {
     try {
@@ -127,8 +128,8 @@ export function RadarSettings() {
 
       <div class="card">
         <h2>Zielfirmen (eine pro Zeile, optional „Name | Karriere-URL“)</h2>
-        <textarea rows={8} value={cfg.watchlist.map((w) => (w.careerUrl ? `${w.name} | ${w.careerUrl}` : w.name)).join('\n')}
-          onInput={(e) => up((c) => (c.watchlist = val(e).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [name, careerUrl] = l.split('|').map((x) => x.trim()); return careerUrl ? { name, careerUrl } : { name }; })))} />
+        <textarea rows={8} key={watchText} defaultValue={watchText}
+          onBlur={(e) => up((c) => (c.watchlist = parseWatchlist(val(e), c.watchlist)))} />
       </div>
 
       <div class="card">
