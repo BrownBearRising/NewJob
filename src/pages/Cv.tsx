@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { loadAiConfig, type AiConfig } from '../ai';
 import { checkCv } from '../cv/checks';
-import { cvToText, emptyMaster, fileBase, uid, type Bullet, type CvVariant, type MasterCv } from '../cv/model';
+import { cvToText, emptyMaster, fileBase, move, uid, type Bullet, type CvVariant, type MasterCv } from '../cv/model';
 import { bulletsText, linesToBullets, linesToSkills, skillsText } from '../cv/review';
 import { jobKeywords } from '../cv/status';
 import { useDocs } from '../hooks';
@@ -51,12 +51,22 @@ function Field({ label, value, onInput, area }: { label: string; value: string; 
   return <label>{label}{area ? <textarea rows={3} value={value} onInput={(e) => onInput(val(e))} /> : <input value={value} onInput={(e) => onInput(val(e))} />}</label>;
 }
 
+function Arrows({ i, n, onMove }: { i: number; n: number; onMove: (dir: -1 | 1) => void }) {
+  return (
+    <>
+      <button class="ghost" disabled={i === 0} onClick={() => onMove(-1)} aria-label="Nach oben">↑</button>
+      <button class="ghost" disabled={i === n - 1} onClick={() => onMove(1)} aria-label="Nach unten">↓</button>
+    </>
+  );
+}
+
 function Bullets({ items, onChange }: { items: Bullet[]; onChange: (b: Bullet[]) => void }) {
   return (
     <div>
       {items.map((b, i) => (
-        <div class="row">
+        <div class="row" key={b.id}>
           <textarea rows={2} value={b.text} style="flex:1" onInput={(e) => onChange(items.map((x, j) => (j === i ? { ...x, text: val(e) } : x)))} />
+          <Arrows i={i} n={items.length} onMove={(d) => onChange(move(items, i, d))} />
           <button class="ghost" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Punkt löschen">✕</button>
         </div>
       ))}
@@ -152,7 +162,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
       <div class="card">
         <h2>Berufserfahrung</h2>
         {m.experience.map((e, i) => (
-          <div class="card">
+          <div class="card" key={e.id}>
             <Field label="Position" value={e.title} onInput={(v) => update((x) => (x.experience[i].title = v))} />
             <div class="row">
               <Field label="Firma" value={e.company} onInput={(v) => update((x) => (x.experience[i].company = v))} />
@@ -162,7 +172,10 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
             </div>
             <Bullets items={e.bullets} onChange={(b) => update((x) => (x.experience[i].bullets = b))} />
             <AskClaude ai={ai} kind="Stichpunkte einer Station" label={e.title} text={bulletsText(e.bullets)} keywords={keywords} onAccept={(t) => update((x) => (x.experience[i].bullets = linesToBullets(t, x.experience[i].bullets)))} />
-            <button class="ghost" onClick={() => update((x) => x.experience.splice(i, 1))}>Station löschen</button>
+            <div class="row">
+              <Arrows i={i} n={m.experience.length} onMove={(d) => update((x) => (x.experience = move(x.experience, i, d)))} />
+              <button class="ghost" onClick={() => update((x) => x.experience.splice(i, 1))}>Station löschen</button>
+            </div>
           </div>
         ))}
         <button class="ghost" onClick={() => update((x) => x.experience.push({ id: uid(), title: '', company: '', place: '', from: '', to: '', bullets: [] }))}>+ Station</button>
@@ -171,7 +184,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
       <div class="card">
         <h2>Projekte</h2>
         {m.projects.map((p, i) => (
-          <div class="card">
+          <div class="card" key={p.id}>
             <Field label="Titel" value={p.title} onInput={(v) => update((x) => (x.projects[i].title = v))} />
             <div class="row">
               <Field label="Rolle" value={p.role} onInput={(v) => update((x) => (x.projects[i].role = v))} />
@@ -180,7 +193,10 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
             </div>
             <Bullets items={p.bullets} onChange={(b) => update((x) => (x.projects[i].bullets = b))} />
             <AskClaude ai={ai} kind="Stichpunkte eines Projekts" label={`${p.title} (${p.role})`} text={bulletsText(p.bullets)} keywords={keywords} onAccept={(t) => update((x) => (x.projects[i].bullets = linesToBullets(t, x.projects[i].bullets)))} />
-            <button class="ghost" onClick={() => update((x) => x.projects.splice(i, 1))}>Projekt löschen</button>
+            <div class="row">
+              <Arrows i={i} n={m.projects.length} onMove={(d) => update((x) => (x.projects = move(x.projects, i, d)))} />
+              <button class="ghost" onClick={() => update((x) => x.projects.splice(i, 1))}>Projekt löschen</button>
+            </div>
           </div>
         ))}
         <button class="ghost" onClick={() => update((x) => x.projects.push({ id: uid(), title: '', role: '', context: '', period: '', bullets: [] }))}>+ Projekt</button>
@@ -207,7 +223,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
       <div class="card">
         <h2>Kenntnisse, Zertifikate, Sprachen</h2>
         {m.skills.map((s, i) => (
-          <div class="row"><input placeholder="Gruppe" value={s.group} onInput={(e) => update((x) => (x.skills[i].group = val(e)))} /><input placeholder="Einträge (Komma)" style="flex:3" value={s.items} onInput={(e) => update((x) => (x.skills[i].items = val(e)))} /><button class="ghost" onClick={() => update((x) => x.skills.splice(i, 1))}>✕</button></div>
+          <div class="row"><input placeholder="Gruppe" value={s.group} onInput={(e) => update((x) => (x.skills[i].group = val(e)))} /><input placeholder="Einträge (Komma)" style="flex:3" value={s.items} onInput={(e) => update((x) => (x.skills[i].items = val(e)))} /><Arrows i={i} n={m.skills.length} onMove={(d) => update((x) => (x.skills = move(x.skills, i, d)))} /><button class="ghost" onClick={() => update((x) => x.skills.splice(i, 1))}>✕</button></div>
         ))}
         <button class="ghost" onClick={() => update((x) => x.skills.push({ id: uid(), group: '', items: '' }))}>+ Kenntnisgruppe</button>
         <AskClaude ai={ai} kind="Kenntnisse" label="alle Gruppen" text={skillsText(m.skills)} keywords={keywords} onAccept={(t) => update((x) => (x.skills = linesToSkills(t, x.skills)))} />

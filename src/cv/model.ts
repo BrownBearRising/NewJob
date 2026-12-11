@@ -32,6 +32,15 @@ export interface CvVariant {
 }
 
 export const uid = () => crypto.randomUUID().slice(0, 8);
+
+/** Eintrag i um eine Stelle nach oben (-1) oder unten (1) verschieben; am Rand bleibt alles, wie es ist. */
+export function move<T>(list: T[], i: number, dir: -1 | 1): T[] {
+  const j = i + dir;
+  if (j < 0 || j >= list.length) return list.slice();
+  const out = list.slice();
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
 export const emptyMaster = (): MasterCv => ({ name: '', headline: '', email: '', phone: '', city: '', links: '', summaries: [], experience: [], projects: [], education: [], certs: [], skills: [], languages: [] });
 
 const period = (a: string, b: string) => [a, b].filter(Boolean).join(' – ');
