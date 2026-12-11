@@ -36,9 +36,10 @@ export function MasterWizard({ m }: { m: MasterCv }) {
           <button class={step === i ? '' : 'ghost'} disabled={!READY.includes(i)} title={READY.includes(i) ? '' : 'kommt in Stufe 2/3'} onClick={() => setStep(i)}>{s}</button>
         ))}
       </div>
+      <p class="muted">② – ④ folgen als Nächstes. Bis dahin: Punkte unten im Editor direkt bearbeiten.</p>
       {step === 0 && (open.length ? open.map((c) => (
         <div class="arow">
-          <b>{c.label}</b>
+          <b>{c.todo}</b>
           <ul>{c.open.map((o) => <li>{o}</li>)}</ul>
           {c.id === 'wording' && <a href="#/analyse">Details in der Analyse →</a>}
         </div>

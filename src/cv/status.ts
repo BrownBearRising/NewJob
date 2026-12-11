@@ -5,7 +5,8 @@ import { has } from './checks';
 import { cvToText, type Bullet, type MasterCv } from './model';
 
 export type Override = 'have' | 'gap' | 'ignore';
-export interface Check { id: 'placeholders' | 'numbers' | 'wording' | 'skills'; label: string; ok: boolean; open: string[] }
+/** label = Ziel (Checkliste in ⑤), todo = Überschrift der offenen Punkte (①). */
+export interface Check { id: 'placeholders' | 'numbers' | 'wording' | 'skills'; label: string; todo: string; ok: boolean; open: string[] }
 
 const MIN_NUMBERS = 2;
 const RECENT_END = 2018; // Stationen, die vorher endeten, werden gekürzt statt beziffert
@@ -47,9 +48,9 @@ export function masterStatus(m: MasterCv, wording: string[] | null): Check[] {
   const analysis = wording ?? ['Analyse nicht verfügbar – Sync einrichten und Radar laufen lassen'];
 
   return [
-    { id: 'placeholders', label: 'Keine Platzhalter mehr', ok: !placeholders.length, open: placeholders },
-    { id: 'numbers', label: `Je Station (ab ${RECENT_END}) und Projekt mindestens ${MIN_NUMBERS} Stichpunkte mit Zahl`, ok: !numbers.length, open: numbers },
-    { id: 'wording', label: 'Analyse: nichts mehr unter „Formulierung“', ok: wording !== null && !wording.length, open: analysis },
-    { id: 'skills', label: 'Werkzeuge und Standards aus den Stichpunkten stehen bei den Kenntnissen', ok: !skills.length, open: skills },
+    { id: 'placeholders', label: 'Keine Platzhalter mehr', todo: 'Offene Platzhalter (fehlende Zahlen oder Bestätigungen)', ok: !placeholders.length, open: placeholders },
+    { id: 'numbers', label: `Je Station (ab ${RECENT_END}) und Projekt mindestens ${MIN_NUMBERS} Stichpunkte mit Zahl`, todo: `Zu wenige Stichpunkte mit Zahl (Ziel: mindestens ${MIN_NUMBERS} je Station ab ${RECENT_END} und je Projekt)`, ok: !numbers.length, open: numbers },
+    { id: 'wording', label: 'Analyse: nichts mehr unter „Formulierung“', todo: 'Laut Analyse besser formulieren', ok: wording !== null && !wording.length, open: analysis },
+    { id: 'skills', label: 'Werkzeuge und Standards aus den Stichpunkten stehen bei den Kenntnissen', todo: 'In Stichpunkten genannt, aber nicht bei den Kenntnissen', ok: !skills.length, open: skills },
   ];
 }
