@@ -6,7 +6,7 @@ import { cvToText, type Bullet, type MasterCv } from './model';
 
 export type Override = 'have' | 'gap' | 'ignore';
 /** label = Ziel (Checkliste in ⑤), todo = Überschrift der offenen Punkte (①). */
-export interface Check { id: 'placeholders' | 'numbers' | 'wording' | 'skills'; label: string; todo: string; ok: boolean; open: string[] }
+export interface Check { id: 'placeholders' | 'numbers' | 'wording' | 'skills' | 'pending'; label: string; todo: string; ok: boolean; open: string[] }
 
 const MIN_NUMBERS = 2;
 const RECENT_END = 2018; // Stationen, die vorher endeten, werden gekürzt statt beziffert
@@ -48,8 +48,8 @@ export const groupsOf = (m: MasterCv) => [
   ...m.projects.map((p) => ({ id: p.id, label: p.title, bullets: p.bullets, recent: true, needsNumbers: false })),
 ].map((g) => ({ ...g, needsNumbers: g.recent && withNumber(g.bullets) < MIN_NUMBERS }));
 
-/** wording = Ergebnis von wordingThemes, oder null, wenn die Analyse nicht verfügbar ist. */
-export function masterStatus(m: MasterCv, wording: string[] | null): Check[] {
+/** wording = Ergebnis von wordingThemes, oder null, wenn die Analyse nicht verfügbar ist; pending = offene Fragen (②) und Notizen (④). */
+export function masterStatus(m: MasterCv, wording: string[] | null, pending: string[] = []): Check[] {
   const groups = groupsOf(m);
   const texts = [...groups.flatMap((g) => g.bullets.map((x) => ({ label: g.label, text: x.text }))), ...m.summaries.map((s) => ({ label: s.label || 'Kurzprofil', text: s.text }))];
 
@@ -67,5 +67,6 @@ export function masterStatus(m: MasterCv, wording: string[] | null): Check[] {
     { id: 'numbers', label: `Je Station (ab ${RECENT_END}) und Projekt mindestens ${MIN_NUMBERS} Stichpunkte mit Zahl`, todo: `Zu wenige Stichpunkte mit Zahl (Ziel: mindestens ${MIN_NUMBERS} je Station ab ${RECENT_END} und je Projekt)`, ok: !numbers.length, open: numbers },
     { id: 'wording', label: 'Analyse: nichts mehr unter „Formulierung“', todo: 'Laut Analyse besser formulieren', ok: wording !== null && !wording.length, open: analysis },
     { id: 'skills', label: 'Werkzeuge und Standards aus den Stichpunkten stehen bei den Kenntnissen', todo: 'In Stichpunkten genannt, aber nicht bei den Kenntnissen', ok: !skills.length, open: skills },
+    { id: 'pending', label: 'Keine offenen Fragen oder Notizen', todo: 'Noch offen in ② Fragen oder ④ Neues', ok: !pending.length, open: pending },
   ];
 }

@@ -55,6 +55,11 @@ describe('masterStatus', () => {
     expect(check(m, 'skills').open).toEqual(['CANoe']); // Fragen in Platzhaltern sind keine Aussagen
   });
 
+  it('offene Fragen oder Notizen verhindern den Abschluss', () => {
+    expect(masterStatus(base(), [], ['Notiz: Neues Testkonzept']).find((c) => c.id === 'pending')).toMatchObject({ ok: false, open: ['Notiz: Neues Testkonzept'] });
+    expect(check(base(), 'pending').ok).toBe(true);
+  });
+
   it('alles erfüllt → alle Prüfungen ok', () => {
     const m = base();
     m.experience[1].bullets = [b('HMI-Spezifikation für 12 Funktionen'), b('Usability-Tests mit 30 Personen')];

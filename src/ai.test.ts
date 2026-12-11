@@ -18,7 +18,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }));
 vi.mock('@anthropic-ai/sdk/helpers/beta/json-schema.mjs', () => ({ betaJSONSchemaOutputFormat: (schema: unknown) => ({ type: 'json_schema', schema }) }));
 
-const { generateQuestions, suggestBullet, suggestSummary, testAi } = await import('./ai');
+const { draftActivity, followUp, generateQuestions, suggestBullet, suggestSummary, testAi } = await import('./ai');
 const cfg = { key: 'sk-ant-test', model: 'claude-opus-5-5' };
 const last = () => created[created.length - 1].req;
 
@@ -72,5 +72,28 @@ describe('suggestBullet', () => {
   it('verwirft Vorschläge mit erfundenen Zahlen', async () => {
     reply = { parsed_output: { text: 'Abstimmung mit 4 Fachbereichen; Aufwand −30 %.', note: '' }, stop_reason: 'end_turn' };
     await expect(suggestBullet(cfg, input)).rejects.toThrow('30');
+  });
+});
+
+describe('④ Neues', () => {
+  const targets = [{ id: 'x1', label: 'Testmanager | Jetzt GmbH' }, { id: 'p1', label: 'HiL-Strategie' }];
+
+  it('followUp: höchstens 3 Nachfragen', async () => {
+    reply = { parsed_output: { questions: ['a?', 'b?', 'c?', 'd?'] }, stop_reason: 'end_turn' };
+    expect(await followUp(cfg, 'Neues Testkonzept eingeführt')).toEqual(['a?', 'b?', 'c?']);
+    expect(last().messages[0].content).toContain('Neues Testkonzept eingeführt');
+  });
+
+  it('draftActivity: übernimmt bekanntes Ziel, ersetzt unbekanntes durch „neu“, prüft Zahlen', async () => {
+    const input = { activity: 'Testkonzept für 3 Steuergeräte eingeführt', answers: [{ question: 'Ergebnis?', answer: 'ca. 20 % weniger Rückfragen' }], targets, keywords: ['Teststrategie'] };
+    reply = { parsed_output: { targetId: 'p1', newProject: { title: '', role: '', context: '' }, text: 'Testkonzept für 3 Steuergeräte eingeführt; ca. 20 % weniger Rückfragen.', keywords: ['Teststrategie'], note: '' }, stop_reason: 'end_turn' };
+    expect(await draftActivity(cfg, input)).toMatchObject({ targetId: 'p1', text: expect.stringContaining('20 %') });
+    expect(last().messages[0].content).toContain('[p1] HiL-Strategie');
+
+    reply = { parsed_output: { targetId: 'erfunden', newProject: { title: 'Neu', role: 'R', context: 'C' }, text: 'Testkonzept für 3 Steuergeräte.', keywords: [], note: '' }, stop_reason: 'end_turn' };
+    expect((await draftActivity(cfg, input)).targetId).toBe('new');
+
+    reply = { parsed_output: { targetId: 'x1', newProject: { title: '', role: '', context: '' }, text: 'Testkonzept für 5 Steuergeräte.', keywords: [], note: '' }, stop_reason: 'end_turn' };
+    await expect(draftActivity(cfg, input)).rejects.toThrow('5');
   });
 });

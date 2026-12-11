@@ -118,3 +118,51 @@ export function suggestSummary(c: AiConfig, i: { text: string; themes: { name: s
   const user = `<alter_text>${i.text}</alter_text>\n<themen>\n${themes}\n</themen>\n<fakten>\n${i.facts.join('\n')}\n</fakten>${keywordLine(i.keywords)}`;
   return suggest(c, SUMMARY_SYSTEM, user, `${i.text}\n${i.facts.join('\n')}`);
 }
+
+// ---------- ④ Neues ----------
+const FOLLOWUP_SCHEMA = {
+  type: 'object',
+  properties: { questions: { type: 'array', items: { type: 'string' } } },
+  required: ['questions'],
+  additionalProperties: false,
+} as const;
+
+const DRAFT_SCHEMA = {
+  type: 'object',
+  properties: {
+    targetId: { type: 'string' },
+    newProject: { type: 'object', properties: { title: { type: 'string' }, role: { type: 'string' }, context: { type: 'string' } }, required: ['title', 'role', 'context'], additionalProperties: false },
+    text: { type: 'string' },
+    keywords: { type: 'array', items: { type: 'string' } },
+    note: { type: 'string' },
+  },
+  required: ['targetId', 'newProject', 'text', 'keywords', 'note'],
+  additionalProperties: false,
+} as const;
+
+type Draft = { targetId: string; newProject: { title: string; role: string; context: string }; text: string; keywords: string[]; note: string };
+
+const FOLLOWUP_SYSTEM = `Eine Person beschreibt eine neue berufliche Tätigkeit für ihren Lebenslauf.
+Stelle höchstens 3 kurze Nachfragen zu dem, was für einen starken Stichpunkt fehlt: eine messbare Zahl (Menge, Dauer, Teamgröße, Ergebnis), die eigene Rolle, eingesetzte Werkzeuge oder Methoden.
+Frage nichts, was schon beantwortet ist, und nichts nach vertraulichen Namen. Fehlt nichts, gib eine leere Liste zurück. Deutsch, Du-Form.`;
+
+/** ④: Nachfragen zu einer neuen Tätigkeit (höchstens 3). */
+export async function followUp(c: AiConfig, activity: string) {
+  const out = await ask<{ questions: string[] }>(c, FOLLOWUP_SYSTEM, `<taetigkeit>${activity}</taetigkeit>`, FOLLOWUP_SCHEMA, 'low');
+  return out.questions.slice(0, 3);
+}
+
+const DRAFT_SYSTEM = `Du machst aus einer neuen beruflichen Tätigkeit einen Stichpunkt für den Lebenslauf, nach dem Muster Verb + was + wie/womit + messbares Ergebnis, höchstens etwa 35 Wörter.
+Wähle in "targetId" die passende Station oder das passende Projekt aus der Liste (ID in eckigen Klammern). Passt nichts, schreibe "new" und fülle "newProject" (Titel, Rolle, Kontext ohne vertrauliche Namen); sonst bleiben dessen Felder leer.
+Gib in "keywords" die Schlagwörter aus der Liste an, die der Stichpunkt wirklich belegt.
+${RULES}`;
+
+/** ④: Stichpunkt-Vorschlag mit Ziel (bestehende Station/Projekt oder „new“); Zahlen-Wächter inklusive. */
+export async function draftActivity(c: AiConfig, i: { activity: string; answers: { question: string; answer: string }[]; targets: { id: string; label: string }[]; keywords: string[] }) {
+  const answers = i.answers.map((a) => `- ${a.question}: ${a.answer}`).join('\n');
+  const user = `<taetigkeit>${i.activity}</taetigkeit>\n<antworten>\n${answers}\n</antworten>\n<ziele>\n${i.targets.map((t) => `[${t.id}] ${t.label}`).join('\n')}\n</ziele>${keywordLine(i.keywords)}`;
+  const out = await ask<Draft>(c, DRAFT_SYSTEM, user, DRAFT_SCHEMA, 'medium');
+  const invented = numbersNotIn(`${i.activity}\n${i.answers.map((a) => a.answer).join('\n')}`, out.text);
+  if (invented.length) throw new Error(`Vorschlag verworfen: enthält Zahlen, die nicht von dir stammen (${invented.join(', ')}). Bitte neu erzeugen.`);
+  return { ...out, targetId: i.targets.some((t) => t.id === out.targetId) ? out.targetId : 'new' };
+}

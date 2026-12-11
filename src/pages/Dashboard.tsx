@@ -3,6 +3,7 @@ import { useDocs } from '../hooks';
 import { list, save } from '../store';
 import { due, followUpMail, markFollowedUp, type Job } from '../tracker';
 import type { MasterCv } from '../cv/model';
+import { newNote, NOTES_ID, type CvNote } from '../cv/notes';
 
 export function Dashboard() {
   const jobs = useDocs<Job>('job');
@@ -45,6 +46,28 @@ export function Dashboard() {
         <div class="card stat"><b>{sent ? Math.round((answered / sent) * 100) : 0} %</b><span>Rücklauf</span></div>
         <div class="card stat"><b>{jobs.filter((j) => j.status === 'Interview').length}</b><span>Interviews</span></div>
       </div>
+      <QuickNote />
     </section>
+  );
+}
+
+/** Schnell festhalten, was bei der Arbeit passiert ist; ausgearbeitet wird in Lebenslauf → Master bearbeiten → ④ Neues. */
+function QuickNote() {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const add = async () => {
+    const items = (await list<{ items: CvNote[] }>(NOTES_ID))[0]?.items ?? [];
+    await save(NOTES_ID, { items: [newNote(text), ...items] }, NOTES_ID);
+    setText('');
+    setMsg('Notiert. Ausarbeiten unter Lebenslauf → Master bearbeiten → ④ Neues.');
+  };
+  return (
+    <div class="card">
+      <h2>Neues notieren</h2>
+      <p class="muted">Kurz festhalten, was du bei der Arbeit gemacht oder erreicht hast – ausformuliert wird später. Keine internen Namen nötig.</p>
+      <textarea rows={2} value={text} onInput={(e) => (setText((e.target as HTMLTextAreaElement).value), setMsg(''))} />
+      <div class="row" style="margin-top:8px"><button disabled={!text.trim()} onClick={add}>Notieren</button></div>
+      {msg && <p role="status" class="muted">{msg}</p>}
+    </div>
   );
 }
