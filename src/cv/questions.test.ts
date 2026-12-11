@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyMaster, type MasterCv } from './model';
-import { experienceSince, mergeQuestions, numbersNotIn, placeholderQuestions, type CvQuestion } from './questions';
+import { experienceSince, markPlaceholder, mergeQuestions, numbersNotIn, placeholderQuestions, type CvQuestion } from './questions';
 
 const master = (): MasterCv => ({
   ...emptyMaster(),
@@ -57,5 +57,15 @@ describe('experienceSince', () => {
   it('rechnet die Jahre ab der ersten Station, die 2018 oder später endete', () => {
     expect(experienceSince(master(), new Date('2026-12-11'))).toBe('Berufserfahrung seit 09/2017, also 9 Jahre');
     expect(experienceSince(emptyMaster(), new Date('2026-12-11'))).toBeNull();
+  });
+});
+
+describe('markPlaceholder', () => {
+  it('teilt den vollständigen Stichpunkt an dem Platzhalter, zu dem die Frage gehört', () => {
+    const text = 'Spezifikation von Tests (Requirements Engineering [l: so aufnehmen?], Traceability [m: auch Xray?]).';
+    expect(markPlaceholder(text, '[l: so aufnehmen?]')).toEqual(['Spezifikation von Tests (Requirements Engineering ', '[l: so aufnehmen?]', ', Traceability [m: auch Xray?]).']);
+  });
+  it('liefert den ganzen Text ohne Markierung, wenn es keinen Platzhalter gibt', () => {
+    expect(markPlaceholder('Führung eines Teams.', undefined)).toEqual(['Führung eines Teams.', '', '']);
   });
 });

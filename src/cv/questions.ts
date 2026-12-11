@@ -37,6 +37,12 @@ export function mergeQuestions(stored: CvQuestion[], m: MasterCv): CvQuestion[] 
   return [...keep, ...placeholderQuestions(m).filter((q) => !known.has(q.key))];
 }
 
+/** Stichpunkt in [vorher, Platzhalter, nachher] teilen, damit die Frage ihre Stelle im Text zeigt. */
+export function markPlaceholder(text: string, placeholder?: string): [string, string, string] {
+  const i = placeholder ? text.indexOf(placeholder) : -1;
+  return i < 0 ? [text, '', ''] : [text.slice(0, i), placeholder!, text.slice(i + placeholder!.length)];
+}
+
 const NUM = /(?<![A-Za-zÄÖÜäöüß])\d[\d.,]*/g;
 const nums = (s: string) => (s.match(NUM) ?? []).map((n) => n.replace(/[.,]+$/, '').replace(/[.,]/g, ''));
 
