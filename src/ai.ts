@@ -48,7 +48,7 @@ const SUGGESTION_SCHEMA = {
 } as const;
 
 type Questions = { questions: { bulletId: string; question: string; hint: string }[] };
-type Suggestion = { text: string; note: string };
+type Suggestion = { text: string; note: string; warning?: string };
 
 /** Ein Aufruf mit festem JSON-Format; wirft, wenn keine auswertbare Antwort kommt. */
 async function ask<T>(c: AiConfig, system: string, user: string, schema: { type: 'object' }, effort: 'low' | 'medium'): Promise<T> {
@@ -96,11 +96,15 @@ ${RULES}`;
 
 const keywordLine = (keywords: string[]) => (keywords.length ? `\n<schlagwoerter>${keywords.join(', ')}</schlagwoerter>` : '');
 
-async function suggest(c: AiConfig, system: string, user: string, source: string) {
+/** Zahlen-Wächter: Vorschlag bleibt sichtbar, fremde Zahlen werden als Warnung genannt. */
+function numberWarning(source: string, text: string): { warning?: string } {
+  const invented = numbersNotIn(source, text);
+  return invented.length ? { warning: `Zahl nicht aus deinen Angaben: ${invented.join(', ')}. Prüfen und entfernen oder neu erzeugen.` } : {};
+}
+
+async function suggest(c: AiConfig, system: string, user: string, source: string): Promise<Suggestion> {
   const out = await ask<Suggestion>(c, system, user, SUGGESTION_SCHEMA, 'medium');
-  const invented = numbersNotIn(source, out.text);
-  if (invented.length) throw new Error(`Vorschlag verworfen: enthält Zahlen, die nicht von dir stammen (${invented.join(', ')}). Bitte neu erzeugen.`);
-  return out;
+  return { ...out, ...numberWarning(source, out.text) };
 }
 
 export interface Answer { question: string; placeholder?: string; answer: string }
@@ -162,7 +166,5 @@ export async function draftActivity(c: AiConfig, i: { activity: string; answers:
   const answers = i.answers.map((a) => `- ${a.question}: ${a.answer}`).join('\n');
   const user = `<taetigkeit>${i.activity}</taetigkeit>\n<antworten>\n${answers}\n</antworten>\n<ziele>\n${i.targets.map((t) => `[${t.id}] ${t.label}`).join('\n')}\n</ziele>${keywordLine(i.keywords)}`;
   const out = await ask<Draft>(c, DRAFT_SYSTEM, user, DRAFT_SCHEMA, 'medium');
-  const invented = numbersNotIn(`${i.activity}\n${i.answers.map((a) => a.answer).join('\n')}`, out.text);
-  if (invented.length) throw new Error(`Vorschlag verworfen: enthält Zahlen, die nicht von dir stammen (${invented.join(', ')}). Bitte neu erzeugen.`);
-  return { ...out, targetId: i.targets.some((t) => t.id === out.targetId) ? out.targetId : 'new' };
+  return { ...out, ...numberWarning(`${i.activity}\n${i.answers.map((a) => a.answer).join('\n')}`, out.text), targetId: i.targets.some((t) => t.id === out.targetId) ? out.targetId : 'new' };
 }

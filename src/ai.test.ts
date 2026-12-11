@@ -66,12 +66,15 @@ describe('suggestBullet', () => {
     reply = { parsed_output: { text: 'Testmanager mit 9 Jahren Berufserfahrung.', note: 'Jahre ergänzt.' }, stop_reason: 'end_turn' };
     expect((await suggestSummary(cfg, s)).text).toContain('9 Jahren');
     reply = { parsed_output: { text: 'Testmanager mit 10 Jahren Berufserfahrung.', note: '' }, stop_reason: 'end_turn' };
-    await expect(suggestSummary(cfg, s)).rejects.toThrow('10');
+    expect(await suggestSummary(cfg, s)).toMatchObject({ text: 'Testmanager mit 10 Jahren Berufserfahrung.', warning: expect.stringContaining('10') });
   });
 
-  it('verwirft Vorschläge mit erfundenen Zahlen', async () => {
+  it('zeigt Vorschläge mit fremden Zahlen trotzdem, aber mit Warnung', async () => {
     reply = { parsed_output: { text: 'Abstimmung mit 4 Fachbereichen; Aufwand −30 %.', note: '' }, stop_reason: 'end_turn' };
-    await expect(suggestBullet(cfg, input)).rejects.toThrow('30');
+    const s = await suggestBullet(cfg, input);
+    expect(s.text).toBe('Abstimmung mit 4 Fachbereichen; Aufwand −30 %.');
+    expect(s.warning).toContain('30');
+    expect(s.warning).not.toContain('4');
   });
 });
 
@@ -94,6 +97,6 @@ describe('④ Neues', () => {
     expect((await draftActivity(cfg, input)).targetId).toBe('new');
 
     reply = { parsed_output: { targetId: 'x1', newProject: { title: '', role: '', context: '' }, text: 'Testkonzept für 5 Steuergeräte.', keywords: [], note: '' }, stop_reason: 'end_turn' };
-    await expect(draftActivity(cfg, input)).rejects.toThrow('5');
+    expect(await draftActivity(cfg, input)).toMatchObject({ text: 'Testkonzept für 5 Steuergeräte.', warning: expect.stringContaining('5') });
   });
 });

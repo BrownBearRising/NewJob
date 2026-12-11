@@ -4,7 +4,7 @@ import { draftActivity, followUp, generateQuestions, loadAiConfig, suggestBullet
 import { THEMES } from '../analysis/themes';
 import type { MasterCv } from '../cv/model';
 import { insertBullet, newNote, NOTES_ID, sinceMonth, type CvNote, type Target } from '../cv/notes';
-import { experienceSince, mergeQuestions, type CvQuestion } from '../cv/questions';
+import { experienceSince, markPlaceholder, mergeQuestions, type CvQuestion } from '../cv/questions';
 import { endYear, groupsOf, hasNumber, jobKeywords, masterStatus, PLACEHOLDER, wordingThemes, type Override } from '../cv/status';
 import { loadInbox } from '../radar/client';
 import type { Job } from '../radar/types';
@@ -16,7 +16,7 @@ const READY = [0, 1, 2, 3, 4];
 const QID = 'cv-questions';
 const NO_KEY = 'Zuerst KI-Key unter Einstellungen → KI (Anthropic) eintragen.';
 type Upd = (fn: (m: MasterCv) => void) => void;
-type Suggestion = { text: string; note: string };
+type Suggestion = { text: string; note: string; warning?: string };
 
 export function MasterWizard({ m, update }: { m: MasterCv; update: Upd }) {
   const [step, setStep] = useState(0);
@@ -185,9 +185,10 @@ function QuestionRow({ q, bullet, onSet }: { q: CvQuestion; bullet: string; onSe
   const [v, setV] = useState(q.answer ?? '');
   const yesno = q.question.trim().endsWith('?');
   const answered = q.state === 'answered' || q.state === 'unknown';
+  const [pre, mark, post] = markPlaceholder(bullet, q.placeholder);
   return (
     <div class="arow">
-      <div class="muted">„{bullet.length > 110 ? bullet.slice(0, 110) + '…' : bullet}“</div>
+      <div class="muted">„{pre}{mark && <mark>{mark}</mark>}{post}“</div>
       <div><b>{q.question}</b>{q.state === 'later' && <span class="muted"> · auf später verschoben</span>}</div>
       {q.hint && <div class="muted">Wo finden: {q.hint}</div>}
       {answered ? (
@@ -229,6 +230,7 @@ function Suggest({ run, onAccept, disabled }: { run: () => Promise<Suggestion>; 
     );
   return (
     <div>
+      {s.warning && <div class="error">⚠ {s.warning}</div>}
       <label>Vorschlag (bearbeitbar)<textarea rows={3} value={s.text} onInput={(e) => setS({ ...s, text: (e.target as HTMLTextAreaElement).value })} /></label>
       {s.note && <div class="muted">{s.note}</div>}
       <div class="row">
@@ -339,6 +341,7 @@ function NewActivity({ m, update, ai, keywords, notes, saveNotes }: { m: MasterC
               <label>Zeitraum<input value={draft.period} onInput={(e) => setDraft({ ...draft, period: (e.target as HTMLInputElement).value })} /></label>
             </>
           )}
+          {draft.warning && <div class="error">⚠ {draft.warning}</div>}
           <label>Stichpunkt (bearbeitbar)<textarea rows={3} value={draft.text} onInput={(e) => setDraft({ ...draft, text: (e.target as HTMLTextAreaElement).value })} /></label>
           {draft.keywords.length > 0 && <div class="muted">Schlagwörter: {draft.keywords.join(' · ')}</div>}
           {draft.note && <div class="muted">{draft.note}</div>}
