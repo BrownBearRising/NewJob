@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { hasVault, isUnlocked, lock as lockNow, onChange } from './store';
-import { onSyncState, startAutoSync, stopAutoSync, type SyncState } from './autosync';
+import { onSyncState, runSync, startAutoSync, stopAutoSync, syncHint, type SyncState } from './autosync';
 
 const lock = () => void stopAutoSync().finally(lockNow);
 import { useRoute } from './router';
@@ -74,6 +74,13 @@ export function App() {
           <button class="ghost" onClick={lock} aria-label="Sperren">🔒 Sperren</button>
         </span>
       </header>
+      {sync.status === 'error' && (
+        <div class="sync-banner no-print" role="alert">
+          <strong>⚠ Sync fehlgeschlagen – Änderungen sind nur in diesem Browser gespeichert.</strong>
+          <p>{syncHint(sync.error)}</p>
+          <div class="row"><button onClick={() => void runSync()}>Erneut versuchen</button><a href="#/settings">Einstellungen →</a></div>
+        </div>
+      )}
       <main>
         {route === '/' && <Dashboard />}
         {route === '/inbox' && <Inbox />}

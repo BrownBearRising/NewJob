@@ -68,6 +68,8 @@ code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
 .chip { background: var(--line); border-radius: 999px; padding: 1px 8px; font-size: .8rem; }
 
 .sync-error { color: var(--err); }
+.sync-banner { border: 1px solid var(--err); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.sync-banner strong { color: var(--err); } .sync-banner p { margin: 4px 0 10px; }
 
 .cat-oem { background: #1f6feb33; } .cat-konzern { background: #2ea04333; } .cat-zulieferer { background: #8957e533; }
 .cat-dienstleister { background: #d2992233; } .cat-vermittler { background: #db6d2833; } .cat-zeitarbeit { background: #f8514933; }

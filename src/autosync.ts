@@ -16,6 +16,14 @@ const set = (s: SyncState) => {
 };
 export const onSyncState = (f: (s: SyncState) => void) => (listeners.add(f), f(state), () => listeners.delete(f));
 
+/** Verständlicher Grund zu einer Sync-Fehlermeldung (unbekannte Fehler bleiben unverändert). */
+export function syncHint(error = ''): string {
+  if (/anderen Tresor/.test(error)) return 'Die Sync-Datei im Daten-Repo gehört zu einem anderen Tresor (andere Passphrase).';
+  if (/GitHub 40[134]\b/.test(error)) return 'Der GitHub-Token ist abgelaufen, falsch oder hat keinen Zugriff auf das Daten-Repo – unter Einstellungen neu eintragen.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(error)) return 'Keine Verbindung zu GitHub (offline?).';
+  return error;
+}
+
 async function once(c: SyncConfig) {
   try {
     await syncNow(c);

@@ -23,7 +23,7 @@ DATA_DIR=../NewJob-data npx tsx src/radar/probe.ts  # Portal-Prüfung: liest rad
 ## Datenschutz
 - Alle Daten liegen **verschlüsselt** (AES-GCM, Schlüssel per PBKDF2 aus deiner Passphrase) im Browser (IndexedDB).
 - Die Passphrase ist **nicht wiederherstellbar** – regelmäßig Backup exportieren.
-- Sync optional über ein **separates privates** GitHub-Repo (Fine-grained Token, nur dieses Repo, „Contents: Read and write“). Hochgeladen wird nur Verschlüsseltes.
+- Sync optional über ein **separates privates** GitHub-Repo (Fine-grained Token, nur dieses Repo, „Contents: Read and write“). Hochgeladen wird nur Verschlüsseltes. Schlägt der Sync fehl, zeigt die App oben einen roten Hinweis mit Grund.
 - Dieses Repo enthält **nie** persönliche Daten.
 
 ## Deployment
