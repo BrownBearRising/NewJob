@@ -65,6 +65,9 @@ describe('evaluate/rank', () => {
     [{ location: 'Stuttgart, Baden-Württemberg' }, 'km'],
     [{ company: 'Randstad Technik' }, 'Zeitarbeit'],
     [{ location: 'Amsterdam', remote: true }, 'Ausland'],
+    [{ location: 'US - Remote', remote: true }, 'Ausland'],
+    [{ location: 'Ontario - Remote', remote: true }, 'Ausland'],
+    [{ location: 'Washington, DC', remote: true }, 'Ausland'],
     [{ publishedAt: '2026-10-01T00:00:00Z' }, 'alt'],
     [{ title: 'Koch' , description: ''}, 'Zielrolle'],
   ])('verwirft %j', (o, why) => {
@@ -74,6 +77,9 @@ describe('evaluate/rank', () => {
   });
   it('Remote außerhalb des Radius bleibt', () => {
     expect(evaluate(mk({ location: 'Hamburg', remote: true }), cfg, NOW.getTime()).keep).toBe(true);
+  });
+  it.each(['Remote - Germany', 'Remote (EMEA)', 'Deutschland'])('Remote in Deutschland/EMEA bleibt: %s', (location) => {
+    expect(evaluate(mk({ location, remote: true }), cfg, NOW.getTime()).keep).toBe(true);
   });
   it('Dedupe + isNew/firstSeen', () => {
     const a = mk({ source: 'a', description: 'kurz' });
