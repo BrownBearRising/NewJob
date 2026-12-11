@@ -18,7 +18,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }));
 vi.mock('@anthropic-ai/sdk/helpers/beta/json-schema.mjs', () => ({ betaJSONSchemaOutputFormat: (schema: unknown) => ({ type: 'json_schema', schema }) }));
 
-const { draftActivity, followUp, generateQuestions, suggestBullet, suggestSummary, testAi } = await import('./ai');
+const { draftActivity, followUp, generateQuestions, reviewBlock, suggestBullet, suggestSummary, testAi } = await import('./ai');
 const cfg = { key: 'sk-ant-test', model: 'claude-opus-5-5' };
 const last = () => created[created.length - 1].req;
 
@@ -98,5 +98,29 @@ describe('④ Neues', () => {
 
     reply = { parsed_output: { targetId: 'x1', newProject: { title: '', role: '', context: '' }, text: 'Testkonzept für 5 Steuergeräte.', keywords: [], note: '' }, stop_reason: 'end_turn' };
     expect(await draftActivity(cfg, input)).toMatchObject({ text: 'Testkonzept für 5 Steuergeräte.', warning: expect.stringContaining('5') });
+  });
+});
+
+describe('reviewBlock (Claude fragen im Editor)', () => {
+  const input = { kind: 'Kurzprofil', label: 'Testmanager', text: 'Testmanager mit 9 Jahren Erfahrung in HiL-Tests.', instruction: 'kürzer, mehr Teststrategie', keywords: ['Teststrategie'] };
+
+  it('schickt Teil, Text, Anweisung und Schlagwörter und liefert Antwort und Vorschlag', async () => {
+    reply = { parsed_output: { answer: 'Gekürzt, Teststrategie vorn.', text: 'Testmanager (9 Jahre) mit Fokus Teststrategie und HiL.' }, stop_reason: 'end_turn' };
+    expect(await reviewBlock(cfg, input)).toEqual({ answer: 'Gekürzt, Teststrategie vorn.', text: 'Testmanager (9 Jahre) mit Fokus Teststrategie und HiL.' });
+    const content = last().messages[0].content;
+    for (const s of ['Kurzprofil: Testmanager', 'HiL-Tests', 'kürzer, mehr Teststrategie', 'Teststrategie']) expect(content).toContain(s);
+  });
+
+  it('ohne Anweisung bittet es um eine Empfehlung', async () => {
+    reply = { parsed_output: { answer: 'Passt gut.', text: '' }, stop_reason: 'end_turn' };
+    expect(await reviewBlock(cfg, { ...input, instruction: ' ' })).toEqual({ answer: 'Passt gut.', text: '' });
+    expect(last().messages[0].content).toContain('Empfehlung');
+  });
+
+  it('warnt bei Zahlen, die weder im Text noch in der Anweisung stehen', async () => {
+    reply = { parsed_output: { answer: '', text: 'Testmanager mit 12 Jahren Erfahrung.' }, stop_reason: 'end_turn' };
+    expect((await reviewBlock(cfg, input)).warning).toContain('12');
+    reply = { parsed_output: { answer: '', text: 'Testmanager mit 10 Jahren Erfahrung.' }, stop_reason: 'end_turn' };
+    expect((await reviewBlock(cfg, { ...input, instruction: 'schreib 10 Jahre' })).warning).toBeUndefined();
   });
 });

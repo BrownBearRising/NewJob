@@ -1,15 +1,13 @@
 // Geführter Ablauf über dem Master-Editor: ① Stand · ② Fragen · ③ Formulieren · ④ Neues · ⑤ Abschluss.
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { draftActivity, followUp, generateQuestions, loadAiConfig, suggestBullet, suggestSummary, type AiConfig } from '../ai';
+import { draftActivity, followUp, generateQuestions, suggestBullet, suggestSummary, type AiConfig } from '../ai';
 import { THEMES } from '../analysis/themes';
 import type { MasterCv } from '../cv/model';
 import { insertBullet, newNote, NOTES_ID, sinceMonth, type CvNote, type Target } from '../cv/notes';
 import { experienceSince, markPlaceholder, mergeQuestions, type CvQuestion } from '../cv/questions';
 import { endYear, groupsOf, hasNumber, jobKeywords, masterStatus, PLACEHOLDER, wordingThemes, type Override } from '../cv/status';
-import { loadInbox } from '../radar/client';
 import type { Job } from '../radar/types';
 import { list, save } from '../store';
-import { loadConfig } from '../sync';
 
 const STEPS = ['① Stand', '② Fragen', '③ Formulieren', '④ Neues', '⑤ Prüfen & übernehmen'];
 const READY = [0, 1, 2, 3, 4];
@@ -18,24 +16,18 @@ const NO_KEY = 'Zuerst KI-Key unter Einstellungen → KI (Anthropic) eintragen.'
 type Upd = (fn: (m: MasterCv) => void) => void;
 type Suggestion = { text: string; note: string; warning?: string };
 
-export function MasterWizard({ m, update }: { m: MasterCv; update: Upd }) {
+export function MasterWizard({ m, update, ai, jobs }: { m: MasterCv; update: Upd; ai?: AiConfig; jobs: Job[] | null | undefined }) {
   const [step, setStep] = useState(0);
-  const [jobs, setJobs] = useState<Job[] | null | undefined>(undefined); // undefined = lädt, null = nicht verfügbar
   const [ov, setOv] = useState<Record<string, Override>>({});
   const [stored, setStored] = useState<CvQuestion[] | null>(null);
-  const [ai, setAi] = useState<AiConfig | undefined>();
   const [notes, setNotes] = useState<CvNote[]>([]);
 
   useEffect(() => {
     (async () => {
       setStored((await list<{ items: CvQuestion[] }>(QID))[0]?.items ?? []);
       setNotes((await list<{ items: CvNote[] }>(NOTES_ID))[0]?.items ?? []);
-      setAi(await loadAiConfig());
       const notes = await list<{ overrides: Record<string, Override> }>('analysis-note');
       if (notes[0]) setOv(notes[0].overrides ?? {});
-      const c = await loadConfig();
-      const inbox = c ? await loadInbox(c).catch(() => null) : null;
-      setJobs(inbox?.jobs ?? null);
     })();
   }, []);
 

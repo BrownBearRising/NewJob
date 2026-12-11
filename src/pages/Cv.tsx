@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { loadAiConfig, type AiConfig } from '../ai';
 import { checkCv } from '../cv/checks';
 import { cvToText, emptyMaster, fileBase, uid, type Bullet, type CvVariant, type MasterCv } from '../cv/model';
+import { bulletsText, linesToBullets, linesToSkills, skillsText } from '../cv/review';
+import { jobKeywords } from '../cv/status';
 import { useDocs } from '../hooks';
+import { loadInbox } from '../radar/client';
+import type { Job as RadarJob } from '../radar/types';
 import { list, remove, save } from '../store';
 import { deleteFile, getFile, loadConfig } from '../sync';
 import type { Job } from './Jobs';
+import { AskClaude } from './AskClaude';
 import { Letters, Mappe } from './Letter';
 import { MasterWizard } from './MasterWizard';
 import type { LetterTemplate } from '../cv/letter';
@@ -61,6 +67,17 @@ function Bullets({ items, onChange }: { items: Bullet[]; onChange: (b: Bullet[])
 
 function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replace: (m: MasterCv) => void }) {
   const [msg, setMsg] = useState('');
+  const [ai, setAi] = useState<AiConfig | undefined>();
+  const [jobs, setJobs] = useState<RadarJob[] | null | undefined>(undefined); // undefined = lädt, null = nicht verfügbar
+  useEffect(() => {
+    (async () => {
+      setAi(await loadAiConfig());
+      const c = await loadConfig();
+      const inbox = c ? await loadInbox(c).catch(() => null) : null;
+      setJobs(inbox?.jobs ?? null);
+    })();
+  }, []);
+  const keywords = useMemo(() => (jobs ? jobKeywords(jobs) : []), [jobs]);
   const importFromRepo = async () => {
     try {
       const c = await loadConfig();
@@ -99,7 +116,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
   };
   return (
     <div>
-      <MasterWizard m={m} update={update} />
+      <MasterWizard m={m} update={update} ai={ai} jobs={jobs} />
       <div class="card">
         <h2>Import</h2>
         <p class="muted">Einmalig: Lebenslauf aus <code>{IMPORT_PATH}</code> im privaten Daten-Repo laden.</p>
@@ -125,6 +142,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
           <div class="card">
             <Field label="Bezeichnung" value={s.label} onInput={(v) => update((x) => (x.summaries[i].label = v))} />
             <Field label="Text (2–3 Sätze)" area value={s.text} onInput={(v) => update((x) => (x.summaries[i].text = v))} />
+            <AskClaude ai={ai} kind="Kurzprofil" label={s.label} text={s.text} keywords={keywords} onAccept={(t) => update((x) => (x.summaries[i].text = t))} />
             <button class="ghost" onClick={() => update((x) => x.summaries.splice(i, 1))}>Löschen</button>
           </div>
         ))}
@@ -143,6 +161,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
               <Field label="Bis" value={e.to} onInput={(v) => update((x) => (x.experience[i].to = v))} />
             </div>
             <Bullets items={e.bullets} onChange={(b) => update((x) => (x.experience[i].bullets = b))} />
+            <AskClaude ai={ai} kind="Stichpunkte einer Station" label={e.title} text={bulletsText(e.bullets)} keywords={keywords} onAccept={(t) => update((x) => (x.experience[i].bullets = linesToBullets(t, x.experience[i].bullets)))} />
             <button class="ghost" onClick={() => update((x) => x.experience.splice(i, 1))}>Station löschen</button>
           </div>
         ))}
@@ -160,6 +179,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
               <Field label="Zeitraum" value={p.period} onInput={(v) => update((x) => (x.projects[i].period = v))} />
             </div>
             <Bullets items={p.bullets} onChange={(b) => update((x) => (x.projects[i].bullets = b))} />
+            <AskClaude ai={ai} kind="Stichpunkte eines Projekts" label={`${p.title} (${p.role})`} text={bulletsText(p.bullets)} keywords={keywords} onAccept={(t) => update((x) => (x.projects[i].bullets = linesToBullets(t, x.projects[i].bullets)))} />
             <button class="ghost" onClick={() => update((x) => x.projects.splice(i, 1))}>Projekt löschen</button>
           </div>
         ))}
@@ -190,6 +210,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
           <div class="row"><input placeholder="Gruppe" value={s.group} onInput={(e) => update((x) => (x.skills[i].group = val(e)))} /><input placeholder="Einträge (Komma)" style="flex:3" value={s.items} onInput={(e) => update((x) => (x.skills[i].items = val(e)))} /><button class="ghost" onClick={() => update((x) => x.skills.splice(i, 1))}>✕</button></div>
         ))}
         <button class="ghost" onClick={() => update((x) => x.skills.push({ id: uid(), group: '', items: '' }))}>+ Kenntnisgruppe</button>
+        <AskClaude ai={ai} kind="Kenntnisse" label="alle Gruppen" text={skillsText(m.skills)} keywords={keywords} onAccept={(t) => update((x) => (x.skills = linesToSkills(t, x.skills)))} />
         {m.certs.map((s, i) => (
           <div class="row"><input placeholder="Zertifikat (nur Erreichtes!)" value={s.text} onInput={(e) => update((x) => (x.certs[i].text = val(e)))} /><button class="ghost" onClick={() => update((x) => x.certs.splice(i, 1))}>✕</button></div>
         ))}

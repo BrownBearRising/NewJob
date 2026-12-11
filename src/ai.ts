@@ -168,3 +168,31 @@ export async function draftActivity(c: AiConfig, i: { activity: string; answers:
   const out = await ask<Draft>(c, DRAFT_SYSTEM, user, DRAFT_SCHEMA, 'medium');
   return { ...out, ...numberWarning(`${i.activity}\n${i.answers.map((a) => a.answer).join('\n')}`, out.text), targetId: i.targets.some((t) => t.id === out.targetId) ? out.targetId : 'new' };
 }
+
+// ---------- Master-Editor: „Claude fragen“ an jedem Teil ----------
+const REVIEW_SCHEMA = {
+  type: 'object',
+  properties: { answer: { type: 'string' }, text: { type: 'string' } },
+  required: ['answer', 'text'],
+  additionalProperties: false,
+} as const;
+
+export type Review = { answer: string; text: string; warning?: string };
+
+const REVIEW_SYSTEM = `Du hilfst einer Person, einen Teil ihres Lebenslaufs zu prüfen und zu verbessern. Du bekommst die Art des Teils, seine Bezeichnung (bei Kurzprofilen die Zielrolle), den Text und meist eine Frage oder Anweisung.
+Antworte in "answer" kurz (höchstens 3 Sätze, Du-Form) auf die Frage. Ohne Frage: Gib eine Empfehlung – was passt, was schwach ist, was du ändern würdest.
+Schreibe in "text" eine überarbeitete Fassung des ganzen Teils, wenn eine Änderung verlangt oder sinnvoll ist; sonst lass "text" leer.
+Format von "text" wie die Vorlage: bei Stichpunkten ein Stichpunkt pro Zeile ohne Aufzählungszeichen, in derselben Reihenfolge; bei Kenntnissen eine Gruppe pro Zeile als „Gruppe: Eintrag, Eintrag“.
+Platzhalter in eckigen Klammern bleiben unverändert stehen.
+Regeln:
+1. Verwende nur Fakten aus dem Text und der Anweisung. Erfinde nichts dazu: keine Zahlen, keine Ergebnisse, keine Werkzeuge.
+2. Schreibe Zahlen als Ziffern.
+3. Deutsch, sachlich, ohne Floskeln. Schlagwörter aus der Liste nur verwenden, wenn der Inhalt sie wirklich belegt.`;
+
+/** Master-Editor: Frage/Anweisung zu einem Teil oder (ohne Anweisung) Empfehlung; Vorschlag optional, Zahlen-Wächter inklusive. */
+export async function reviewBlock(c: AiConfig, i: { kind: string; label: string; text: string; instruction: string; keywords: string[] }): Promise<Review> {
+  const instruction = i.instruction.trim() || '(keine – gib eine Empfehlung)';
+  const user = `<teil>${i.kind}: ${i.label}</teil>\n<text>\n${i.text}\n</text>\n<anweisung>${instruction}</anweisung>${keywordLine(i.keywords)}`;
+  const out = await ask<Review>(c, REVIEW_SYSTEM, user, REVIEW_SCHEMA, 'medium');
+  return { ...out, ...numberWarning(`${i.text}\n${i.instruction}`, out.text) };
+}
