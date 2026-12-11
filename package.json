@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "dexie": "^4.0.10",
     "pdf-lib": "^1.17.1",
     "preact": "^10.24.3"

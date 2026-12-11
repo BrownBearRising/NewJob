@@ -1,0 +1,55 @@
+// Stand des Master-Lebenslaufs für den Assistenten: ① zeigt die offenen Punkte, ⑤ die Abschluss-Checkliste.
+import { analyze, type Status } from '../analysis/themes';
+import type { Job } from '../radar/types';
+import { has } from './checks';
+import { cvToText, type Bullet, type MasterCv } from './model';
+
+export type Override = 'have' | 'gap' | 'ignore';
+export interface Check { id: 'placeholders' | 'numbers' | 'wording' | 'skills'; label: string; ok: boolean; open: string[] }
+
+const MIN_NUMBERS = 2;
+const RECENT_END = 2018; // Stationen, die vorher endeten, werden gekürzt statt beziffert
+const PLACEHOLDER = /\[[^\]]+\]/g;
+/** Werkzeuge, Standards und Methoden, die in die Kenntnisse gehören, sobald ein Stichpunkt sie nennt. */
+const LISTABLE = ['HiL', 'SiL', 'Hardware-in-the-Loop', 'SOME/IP', 'Automotive Ethernet', 'CAN', 'Wireshark', 'CANoe', 'ecu.test', 'Codebeamer', 'Polarion', 'DOORS', 'Jira', 'Xray', 'TestRail', 'Python', 'Git', 'Docker', 'Linux', 'CI/CD', 'Jenkins', 'Scrum', 'SAFe', 'Kanban', 'PMP', 'PRINCE2', 'IPMA', 'ISTQB', 'ASPICE', 'ISO 26262', 'V-Modell', 'MBSE', 'SysML'];
+
+/** Gesamter Lebenslauf-Text inkl. aller Kurzprofile, ohne Ausblendungen. */
+export const masterText = (m: MasterCv) => cvToText(m, { name: '', headline: '', summaryId: m.summaries[0]?.id ?? '', hidden: {} }) + '\n' + m.summaries.map((s) => s.text).join('\n');
+
+export const effStatus = (ov: Record<string, Override>, id: string, auto: Status): Status | 'ignore' =>
+  ov[id] === 'ignore' ? 'ignore' : ov[id] === 'have' ? 'wording' : ov[id] === 'gap' ? 'gap' : auto;
+
+/** Themen unter „Formulierung“, berechnet wie in der Analyse-Ansicht. */
+export function wordingThemes(m: MasterCv, jobs: Job[], ov: Record<string, Override>, minScore = 55): string[] {
+  const texts = jobs.filter((j) => j.fullText && (j.combined ?? j.score ?? 0) >= minScore).map((j) => `${j.title}\n${j.description}`);
+  return analyze(texts, masterText(m)).filter((r) => effStatus(ov, r.theme.id, r.status) === 'wording').map((r) => r.theme.name);
+}
+
+const endYear = (to: string) => (!to.trim() || /heute|today|present/i.test(to) ? Infinity : Math.max(0, ...(to.match(/\d{4}/g) ?? []).map(Number)));
+// Ziffern direkt hinter Buchstaben (F1, ISO26262) sind Namen, keine Mengenangaben
+const withNumber = (bs: Bullet[]) => bs.filter((x) => /(?<![A-Za-zÄÖÜäöüß])\d/.test(x.text.replace(PLACEHOLDER, ''))).length;
+
+/** wording = Ergebnis von wordingThemes, oder null, wenn die Analyse nicht verfügbar ist. */
+export function masterStatus(m: MasterCv, wording: string[] | null): Check[] {
+  const groups = [
+    ...m.experience.map((e) => ({ label: e.company || e.title, bullets: e.bullets, recent: endYear(e.to) >= RECENT_END })),
+    ...m.projects.map((p) => ({ label: p.title, bullets: p.bullets, recent: true })),
+  ];
+  const texts = [...groups.flatMap((g) => g.bullets.map((x) => ({ label: g.label, text: x.text }))), ...m.summaries.map((s) => ({ label: s.label || 'Kurzprofil', text: s.text }))];
+
+  const placeholders = texts.flatMap((t) => (t.text.match(PLACEHOLDER) ?? []).map((p) => `${t.label}: ${p}`));
+  const numbers = groups
+    .filter((g) => g.recent && withNumber(g.bullets) < MIN_NUMBERS)
+    .map((g) => `${g.label}: ${withNumber(g.bullets)} von ${g.bullets.length} Stichpunkten mit Zahl`);
+  const known = [...m.skills.map((s) => `${s.group} ${s.items}`), ...m.certs.map((c) => c.text)].join('\n');
+  const used = texts.map((t) => t.text.replace(PLACEHOLDER, '')).join('\n'); // Fragen in Platzhaltern sind keine Aussagen
+  const skills = LISTABLE.filter((k) => has(used, k) && !has(known, k));
+  const analysis = wording ?? ['Analyse nicht verfügbar – Sync einrichten und Radar laufen lassen'];
+
+  return [
+    { id: 'placeholders', label: 'Keine Platzhalter mehr', ok: !placeholders.length, open: placeholders },
+    { id: 'numbers', label: `Je Station (ab ${RECENT_END}) und Projekt mindestens ${MIN_NUMBERS} Stichpunkte mit Zahl`, ok: !numbers.length, open: numbers },
+    { id: 'wording', label: 'Analyse: nichts mehr unter „Formulierung“', ok: wording !== null && !wording.length, open: analysis },
+    { id: 'skills', label: 'Werkzeuge und Standards aus den Stichpunkten stehen bei den Kenntnissen', ok: !skills.length, open: skills },
+  ];
+}

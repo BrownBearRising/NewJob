@@ -14,7 +14,7 @@ export const KEYWORDS = [
 ];
 const BUZZ = ['teamplayer', 'teamfähig', 'belastbar', 'flexibel', 'motiviert', 'dynamisch', 'engagiert', 'kommunikationsstark', 'hands-on'];
 
-const has = (hay: string, kw: string) => {
+export const has = (hay: string, kw: string) => {
   const t = ` ${norm(hay)} `;
   const k = norm(kw);
   return k.length > 0 && (t.includes(` ${k} `) || (k.length <= 4 && new RegExp(`(^|[^A-Za-z0-9])${kw.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}($|[^A-Za-z0-9])`).test(hay)));

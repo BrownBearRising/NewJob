@@ -2,9 +2,11 @@ import { useEffect, useState } from 'preact/hooks';
 import { exportBundle, importBundle } from '../store';
 import { loadConfig, saveConfig, syncNow, testConnection, type SyncConfig } from '../sync';
 import { startAutoSync } from '../autosync';
+import { AI_MODELS, loadAiConfig, saveAiConfig, testAi, type AiConfig } from '../ai';
 
 export function Settings() {
   const [cfg, setCfg] = useState<SyncConfig>({ owner: '', repo: '', token: '', path: '' });
+  const [ai, setAi] = useState<AiConfig>({ key: '', model: AI_MODELS[0][0] });
   const [msg, setMsg] = useState('');
   const run = async (fn: () => Promise<string>) => {
     setMsg('…');
@@ -16,6 +18,7 @@ export function Settings() {
   };
   useEffect(() => {
     loadConfig().then((c) => c && setCfg(c));
+    loadAiConfig().then((c) => c && setAi(c));
   }, []);
   const set = (k: keyof SyncConfig) => (e: Event) => setCfg({ ...cfg, [k]: (e.target as HTMLInputElement).value.trim() });
 
@@ -61,6 +64,20 @@ export function Settings() {
           <button class="ghost" onClick={() => run(async () => (await saveConfig(cfg), await startAutoSync(), 'Gespeichert. Automatischer Sync ist aktiv.'))}>Speichern</button>
           <button class="ghost" onClick={() => run(() => testConnection(cfg))}>Verbindung testen</button>
           <button onClick={() => run(async () => { await saveConfig(cfg); const r = await syncNow(cfg); void startAutoSync(); return `Sync fertig: ${r.pulled} empfangen${r.pushed ? ', Stand hochgeladen' : ', nichts zu senden'}.`; })}>Jetzt synchronisieren</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>KI (Anthropic)</h2>
+        <p class="muted">
+          Für den Lebenslauf-Assistenten. Eigenen API-Key mit Ausgabenlimit verwenden, nicht den Key des Radars.
+          Der Key wird verschlüsselt auf diesem Gerät gespeichert (nicht synchronisiert); Aufrufe gehen direkt vom Browser an Anthropic.
+        </p>
+        <label>API-Key<input type="password" value={ai.key} onInput={(e) => setAi({ ...ai, key: (e.target as HTMLInputElement).value.trim() })} autocomplete="off" /></label>
+        <label>Modell<select value={ai.model} onChange={(e) => setAi({ ...ai, model: (e.target as HTMLSelectElement).value })}>{AI_MODELS.map(([v, l]) => <option value={v}>{l}</option>)}</select></label>
+        <div class="row">
+          <button class="ghost" onClick={() => run(async () => (await saveAiConfig(ai), 'KI-Einstellungen gespeichert.'))}>Speichern</button>
+          <button class="ghost" onClick={() => run(async () => (await saveAiConfig(ai), 'Claude antwortet: ' + (await testAi(ai))))}>Verbindung testen</button>
         </div>
       </div>
       {msg && <p role="status" class={msg.startsWith('Fehler') ? 'error' : 'muted'}>{msg}</p>}

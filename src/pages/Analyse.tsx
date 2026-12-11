@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { analyze, THEMES, type Status } from '../analysis/themes';
-import { cvToText, emptyMaster, type MasterCv } from '../cv/model';
+import { emptyMaster, type MasterCv } from '../cv/model';
+import { effStatus, masterText, type Override } from '../cv/status';
 import { loadInbox } from '../radar/client';
 import type { Inbox, Job } from '../radar/types';
 import { list, save } from '../store';
 import { loadConfig } from '../sync';
 
-type Override = 'have' | 'gap' | 'ignore';
 const ICON: Record<Status, string> = { ok: '✓', wording: '✍', gap: '⛔' };
 const LABEL: Record<Status, string> = { ok: 'im Lebenslauf', wording: 'Formulierung', gap: 'echte Lücke' };
-
-/** Gesamter Lebenslauf-Text inkl. aller Kurzprofile, ohne Ausblendungen. */
-const masterText = (m: MasterCv) => cvToText(m, { name: '', headline: '', summaryId: m.summaries[0]?.id ?? '', hidden: {} }) + '\n' + m.summaries.map((s) => s.text).join('\n');
 
 export function Analyse() {
   const [inbox, setInbox] = useState<Inbox | null>(null);
@@ -42,7 +39,7 @@ export function Analyse() {
   const cvText = useMemo(() => (master ? masterText(master) : ''), [master]);
   const rows = useMemo(() => analyze(jobs.map((j) => `${j.title}\n${j.description}`), cvText), [jobs, cvText]);
 
-  const eff = (id: string, auto: Status): Status | 'ignore' => (ov[id] === 'ignore' ? 'ignore' : ov[id] === 'have' ? 'wording' : ov[id] === 'gap' ? 'gap' : auto);
+  const eff = (id: string, auto: Status): Status | 'ignore' => effStatus(ov, id, auto);
   const setOverride = (id: string, v: Override | '') => {
     const n = { ...ov };
     if (v) n[id] = v;

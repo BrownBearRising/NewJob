@@ -6,6 +6,7 @@ import { list, remove, save } from '../store';
 import { deleteFile, getFile, loadConfig } from '../sync';
 import type { Job } from './Jobs';
 import { Letters, Mappe } from './Letter';
+import { MasterWizard } from './MasterWizard';
 import type { LetterTemplate } from '../cv/letter';
 
 const val = (e: Event) => (e.target as HTMLInputElement).value;
@@ -98,6 +99,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
   };
   return (
     <div>
+      <MasterWizard m={m} />
       <div class="card">
         <h2>Import</h2>
         <p class="muted">Einmalig: Lebenslauf aus <code>{IMPORT_PATH}</code> im privaten Daten-Repo laden.</p>
