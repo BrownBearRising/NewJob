@@ -1,7 +1,7 @@
 // Stand des Master-Lebenslaufs für den Assistenten: ① zeigt die offenen Punkte, ⑤ die Abschluss-Checkliste.
 import { analyze, type Status } from '../analysis/themes';
 import type { Job } from '../radar/types';
-import { has } from './checks';
+import { has, KEYWORDS } from './checks';
 import { cvToText, type Bullet, type MasterCv } from './model';
 
 export type Override = 'have' | 'gap' | 'ignore';
@@ -10,7 +10,7 @@ export interface Check { id: 'placeholders' | 'numbers' | 'wording' | 'skills'; 
 
 const MIN_NUMBERS = 2;
 const RECENT_END = 2018; // Stationen, die vorher endeten, werden gekürzt statt beziffert
-const PLACEHOLDER = /\[[^\]]+\]/g;
+export const PLACEHOLDER = /\[[^\]]+\]/g;
 /** Werkzeuge, Standards und Methoden, die in die Kenntnisse gehören, sobald ein Stichpunkt sie nennt. */
 const LISTABLE = ['HiL', 'SiL', 'Hardware-in-the-Loop', 'SOME/IP', 'Automotive Ethernet', 'CAN', 'Wireshark', 'CANoe', 'ecu.test', 'Codebeamer', 'Polarion', 'DOORS', 'Jira', 'Xray', 'TestRail', 'Python', 'Git', 'Docker', 'Linux', 'CI/CD', 'Jenkins', 'Scrum', 'SAFe', 'Kanban', 'PMP', 'PRINCE2', 'IPMA', 'ISTQB', 'ASPICE', 'ISO 26262', 'V-Modell', 'MBSE', 'SysML'];
 
@@ -20,27 +20,42 @@ export const masterText = (m: MasterCv) => cvToText(m, { name: '', headline: '',
 export const effStatus = (ov: Record<string, Override>, id: string, auto: Status): Status | 'ignore' =>
   ov[id] === 'ignore' ? 'ignore' : ov[id] === 'have' ? 'wording' : ov[id] === 'gap' ? 'gap' : auto;
 
+const relevantTexts = (jobs: Job[], minScore: number) => jobs.filter((j) => j.fullText && (j.combined ?? j.score ?? 0) >= minScore).map((j) => `${j.title}\n${j.description}`);
+
 /** Themen unter „Formulierung“, berechnet wie in der Analyse-Ansicht. */
 export function wordingThemes(m: MasterCv, jobs: Job[], ov: Record<string, Override>, minScore = 55): string[] {
-  const texts = jobs.filter((j) => j.fullText && (j.combined ?? j.score ?? 0) >= minScore).map((j) => `${j.title}\n${j.description}`);
-  return analyze(texts, masterText(m)).filter((r) => effStatus(ov, r.theme.id, r.status) === 'wording').map((r) => r.theme.name);
+  return analyze(relevantTexts(jobs, minScore), masterText(m)).filter((r) => effStatus(ov, r.theme.id, r.status) === 'wording').map((r) => r.theme.name);
 }
 
-const endYear = (to: string) => (!to.trim() || /heute|today|present/i.test(to) ? Infinity : Math.max(0, ...(to.match(/\d{4}/g) ?? []).map(Number)));
+/** Häufigste Fachbegriffe in den passenden Radar-Anzeigen (für Formulierungsvorschläge). */
+export function jobKeywords(jobs: Job[], limit = 15, minScore = 55): string[] {
+  const texts = relevantTexts(jobs, minScore);
+  return KEYWORDS.map((k) => ({ k, n: texts.filter((t) => has(t, k)).length }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, limit)
+    .map((x) => x.k);
+}
+
+export const endYear = (to: string) => (!to.trim() || /heute|today|present/i.test(to) ? Infinity : Math.max(0, ...(to.match(/\d{4}/g) ?? []).map(Number)));
 // Ziffern direkt hinter Buchstaben (F1, ISO26262) sind Namen, keine Mengenangaben
-const withNumber = (bs: Bullet[]) => bs.filter((x) => /(?<![A-Za-zÄÖÜäöüß])\d/.test(x.text.replace(PLACEHOLDER, ''))).length;
+export const hasNumber = (text: string) => /(?<![A-Za-zÄÖÜäöüß])\d/.test(text.replace(PLACEHOLDER, ''));
+const withNumber = (bs: Bullet[]) => bs.filter((x) => hasNumber(x.text)).length;
+
+/** Stationen und Projekte mit ihren Stichpunkten; recent = muss beziffert werden. */
+export const groupsOf = (m: MasterCv) => [
+  ...m.experience.map((e) => ({ id: e.id, label: e.company || e.title, bullets: e.bullets, recent: endYear(e.to) >= RECENT_END, needsNumbers: false })),
+  ...m.projects.map((p) => ({ id: p.id, label: p.title, bullets: p.bullets, recent: true, needsNumbers: false })),
+].map((g) => ({ ...g, needsNumbers: g.recent && withNumber(g.bullets) < MIN_NUMBERS }));
 
 /** wording = Ergebnis von wordingThemes, oder null, wenn die Analyse nicht verfügbar ist. */
 export function masterStatus(m: MasterCv, wording: string[] | null): Check[] {
-  const groups = [
-    ...m.experience.map((e) => ({ label: e.company || e.title, bullets: e.bullets, recent: endYear(e.to) >= RECENT_END })),
-    ...m.projects.map((p) => ({ label: p.title, bullets: p.bullets, recent: true })),
-  ];
+  const groups = groupsOf(m);
   const texts = [...groups.flatMap((g) => g.bullets.map((x) => ({ label: g.label, text: x.text }))), ...m.summaries.map((s) => ({ label: s.label || 'Kurzprofil', text: s.text }))];
 
   const placeholders = texts.flatMap((t) => (t.text.match(PLACEHOLDER) ?? []).map((p) => `${t.label}: ${p}`));
   const numbers = groups
-    .filter((g) => g.recent && withNumber(g.bullets) < MIN_NUMBERS)
+    .filter((g) => g.needsNumbers)
     .map((g) => `${g.label}: ${withNumber(g.bullets)} von ${g.bullets.length} Stichpunkten mit Zahl`);
   const known = [...m.skills.map((s) => `${s.group} ${s.items}`), ...m.certs.map((c) => c.text)].join('\n');
   const used = texts.map((t) => t.text.replace(PLACEHOLDER, '')).join('\n'); // Fragen in Platzhaltern sind keine Aussagen

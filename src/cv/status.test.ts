@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyMaster, type MasterCv } from './model';
-import { masterStatus, wordingThemes } from './status';
+import { jobKeywords, masterStatus, wordingThemes } from './status';
 import type { Job } from '../radar/types';
 
 const b = (text: string) => ({ id: text.slice(0, 8), text });
@@ -60,6 +60,14 @@ describe('masterStatus', () => {
     m.experience[1].bullets = [b('HMI-Spezifikation für 12 Funktionen'), b('Usability-Tests mit 30 Personen')];
     m.projects[0].bullets[1] = b('Teststrategie für 2 Baureihen erstellt');
     expect(masterStatus(m, []).every((c) => c.ok)).toBe(true);
+  });
+});
+
+describe('jobKeywords', () => {
+  const job = (description: string, score = 70): Job => ({ id: description, source: 't', title: 'Testmanager', company: 'X', location: '', remote: false, url: '', description, publishedAt: '', firstSeen: '', score, fullText: true });
+  it('liefert die häufigsten Fachbegriffe aus passenden Anzeigen', () => {
+    const jobs = [job('Jira und HiL'), job('HiL, Python'), job('HiL'), job('Docker', 10)];
+    expect(jobKeywords(jobs, 2)).toEqual(['HiL', 'Jira']);
   });
 });
 

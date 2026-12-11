@@ -8,11 +8,19 @@ vi.mock('@anthropic-ai/sdk', () => ({
     constructor(opts: any) {
       this.opts = opts;
     }
-    beta = { messages: { create: async (req: any) => (created.push({ opts: this.opts, req }), reply) } };
+    beta = {
+      messages: {
+        create: async (req: any) => (created.push({ opts: this.opts, req }), reply),
+        parse: async (req: any) => (created.push({ opts: this.opts, req }), reply),
+      },
+    };
   },
 }));
+vi.mock('@anthropic-ai/sdk/helpers/beta/json-schema.mjs', () => ({ betaJSONSchemaOutputFormat: (schema: unknown) => ({ type: 'json_schema', schema }) }));
 
-const { testAi } = await import('./ai');
+const { generateQuestions, suggestBullet, suggestSummary, testAi } = await import('./ai');
+const cfg = { key: 'sk-ant-test', model: 'claude-opus-5-5' };
+const last = () => created[created.length - 1].req;
 
 describe('testAi', () => {
   it('ruft Claude aus dem Browser mit eigenem Key und gewähltem Modell auf', async () => {
@@ -25,5 +33,44 @@ describe('testAi', () => {
   it('meldet den Abbruchgrund, wenn kein Text kommt', async () => {
     reply = { content: [], stop_reason: 'refusal' };
     expect(await testAi({ key: 'k', model: 'claude-opus-5-5' })).toContain('refusal');
+  });
+});
+
+describe('generateQuestions', () => {
+  it('schickt Stichpunkte mit ID und festem JSON-Format, behält nur Fragen zu bekannten Stichpunkten', async () => {
+    reply = { parsed_output: { questions: [{ bulletId: 'b1', question: 'Wie viele Funktionen?', hint: 'Codebeamer' }, { bulletId: 'xx', question: 'erfunden', hint: '' }] }, stop_reason: 'end_turn' };
+    const q = await generateQuestions(cfg, 'Ingenieur | Vorher AG', [{ id: 'b1', text: 'HMI-Spezifikation erstellt.' }]);
+    expect(q).toEqual([{ bulletId: 'b1', question: 'Wie viele Funktionen?', hint: 'Codebeamer' }]);
+    expect(last().output_config.format.type).toBe('json_schema');
+    expect(last().messages[0].content).toContain('[b1] HMI-Spezifikation erstellt.');
+  });
+
+  it('wirft bei unauswertbarer Antwort', async () => {
+    reply = { parsed_output: null, stop_reason: 'max_tokens' };
+    await expect(generateQuestions(cfg, 'X', [{ id: 'b1', text: 't' }])).rejects.toThrow('max_tokens');
+  });
+});
+
+describe('suggestBullet', () => {
+  const input = { context: 'Testmanager | Jetzt GmbH', text: 'Abstimmung mit [c: Anzahl Fachbereiche] Fachbereichen.', answers: [{ question: 'Anzahl Fachbereiche', placeholder: '[c: Anzahl Fachbereiche]', answer: 'ca. 4' }], keywords: ['Stakeholder'] };
+
+  it('liefert den Vorschlag, wenn alle Zahlen aus Text oder Antworten stammen', async () => {
+    reply = { parsed_output: { text: 'Abstimmung mit ca. 4 Fachbereichen.', note: 'Zahl eingesetzt.' }, stop_reason: 'end_turn' };
+    expect(await suggestBullet(cfg, input)).toEqual({ text: 'Abstimmung mit ca. 4 Fachbereichen.', note: 'Zahl eingesetzt.' });
+    expect(last().messages[0].content).toContain('ca. 4');
+    expect(last().messages[0].content).toContain('Stakeholder');
+  });
+
+  it('Kurzprofil: Zahlen aus den Fakten sind erlaubt, andere nicht', async () => {
+    const s = { text: 'Testmanager mit mehrjähriger Erfahrung.', themes: [{ name: 'Mehrjährige Berufserfahrung', wording: 'Jahre nennen' }], facts: ['Berufserfahrung seit 09/2017, also 9 Jahre'], keywords: [] };
+    reply = { parsed_output: { text: 'Testmanager mit 9 Jahren Berufserfahrung.', note: 'Jahre ergänzt.' }, stop_reason: 'end_turn' };
+    expect((await suggestSummary(cfg, s)).text).toContain('9 Jahren');
+    reply = { parsed_output: { text: 'Testmanager mit 10 Jahren Berufserfahrung.', note: '' }, stop_reason: 'end_turn' };
+    await expect(suggestSummary(cfg, s)).rejects.toThrow('10');
+  });
+
+  it('verwirft Vorschläge mit erfundenen Zahlen', async () => {
+    reply = { parsed_output: { text: 'Abstimmung mit 4 Fachbereichen; Aufwand −30 %.', note: '' }, stop_reason: 'end_turn' };
+    await expect(suggestBullet(cfg, input)).rejects.toThrow('30');
   });
 });

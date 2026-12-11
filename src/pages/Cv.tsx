@@ -99,7 +99,7 @@ function MasterEditor({ m, update, replace }: { m: MasterCv; update: Upd; replac
   };
   return (
     <div>
-      <MasterWizard m={m} />
+      <MasterWizard m={m} update={update} />
       <div class="card">
         <h2>Import</h2>
         <p class="muted">Einmalig: Lebenslauf aus <code>{IMPORT_PATH}</code> im privaten Daten-Repo laden.</p>
