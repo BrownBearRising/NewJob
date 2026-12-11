@@ -18,7 +18,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }));
 vi.mock('@anthropic-ai/sdk/helpers/beta/json-schema.mjs', () => ({ betaJSONSchemaOutputFormat: (schema: unknown) => ({ type: 'json_schema', schema }) }));
 
-const { draftActivity, followUp, generateQuestions, reviewBlock, suggestBullet, suggestSummary, testAi } = await import('./ai');
+const { draftActivity, followUp, generateQuestions, rateJob, reviewBlock, suggestBullet, suggestSummary, testAi } = await import('./ai');
 const cfg = { key: 'sk-ant-test', model: 'claude-opus-5-5' };
 const last = () => created[created.length - 1].req;
 
@@ -122,5 +122,23 @@ describe('reviewBlock (Claude fragen im Editor)', () => {
     expect((await reviewBlock(cfg, input)).warning).toContain('12');
     reply = { parsed_output: { answer: '', text: 'Testmanager mit 10 Jahren Erfahrung.' }, stop_reason: 'end_turn' };
     expect((await reviewBlock(cfg, { ...input, instruction: 'schreib 10 Jahre' })).warning).toBeUndefined();
+  });
+});
+
+describe('rateJob (manuelle Stelle bewerten)', () => {
+  const job = { title: 'Testmanager KI', company: 'Beispiel AG', location: 'München', description: 'Wir suchen Erfahrung mit HiL und Agentic AI.' };
+  const profile = 'Zielrollen: Testmanager\nSkills/Erfahrung: HiL, MCP';
+
+  it('nutzt Radar-Prompt, Profil, Anzeige und das Radar-Modell und wertet die Antwort aus', async () => {
+    reply = { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"fit":72,"summary":"Passt gut.","matches":["HiL"],"missing":["ISTQB"],"flags":[],"recommendation":"bewerben"}' }], stop_reason: 'end_turn' };
+    expect(await rateJob(cfg, 'claude-sonnet-5-5', profile, job)).toEqual({ fit: 72, summary: 'Passt gut.', matches: ['HiL'], missing: ['ISTQB'], flags: [], recommendation: 'bewerben', model: 'claude-sonnet-5-5' });
+    expect(last().model).toBe('claude-sonnet-5-5');
+    expect(last().system).toContain('Du bewertest Stellenanzeigen');
+    for (const s of ['HiL, MCP', 'Titel: Testmanager KI', 'Firma: Beispiel AG', 'Agentic AI']) expect(last().messages[0].content).toContain(s);
+  });
+
+  it('meldet einen Fehler, wenn die Antwort nicht auswertbar ist', async () => {
+    reply = { content: [{ type: 'text', text: 'Kann ich nicht sagen.' }], stop_reason: 'max_tokens' };
+    await expect(rateJob(cfg, 'claude-sonnet-5-5', profile, job)).rejects.toThrow('max_tokens');
   });
 });

@@ -79,7 +79,7 @@ export function Inbox() {
     save<Triage>('triage', { jobId: j.id, state, reason, job: { title: j.title, company: j.company, url: j.url, location: j.location, description: j.description } }, 'triage-' + j.id);
 
   const apply = async (j: RJob) => {
-    await save<Job>('job', { title: j.title, company: j.company, url: j.url, status: 'Vorbereitung', description: j.description, source: j.source, score: j.score });
+    await save<Job>('job', { title: j.title, company: j.company, url: j.url, location: j.location, status: 'Vorbereitung', description: j.description, source: j.source, score: j.score, ai: j.ai });
     await mark(j, 'beworben');
   };
   const discard = (j: RJob) => {

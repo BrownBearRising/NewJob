@@ -1,3 +1,4 @@
+import type { AiResult } from './radar/types';
 // Bewerbungs-Tracker: Status-Logik, Fälligkeiten, Kalender-Export, Nachfass-Mail.
 import { salutation } from './cv/letter';
 
@@ -11,6 +12,8 @@ export interface Job {
   title: string;
   company: string;
   url: string;
+  location?: string;
+  ai?: AiResult; // KI-Bewertung (Radar oder manuell, gleicher Maßstab)
   status: Status;
   description?: string;
   source?: string;

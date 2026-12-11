@@ -1,5 +1,7 @@
 // KI-Aufrufe direkt aus dem Browser mit eigenem Anthropic-Key. Key liegt verschlüsselt im Tresor (pro Gerät, nicht im Sync).
 import { numbersNotIn } from './cv/questions';
+import { parseAi, RATING_SYSTEM, ratingUser } from './radar/ai';
+import type { AiResult, Job } from './radar/types';
 import { loadSecret, saveSecret } from './store';
 
 export interface AiConfig { key: string; model: string }
@@ -195,4 +197,21 @@ export async function reviewBlock(c: AiConfig, i: { kind: string; label: string;
   const user = `<teil>${i.kind}: ${i.label}</teil>\n<text>\n${i.text}\n</text>\n<anweisung>${instruction}</anweisung>${keywordLine(i.keywords)}`;
   const out = await ask<Review>(c, REVIEW_SYSTEM, user, REVIEW_SCHEMA, 'medium');
   return { ...out, ...numberWarning(`${i.text}\n${i.instruction}`, out.text) };
+}
+
+// ---------- Tracker: manuelle Stelle bewerten (gleicher Prompt und Maßstab wie der Radar) ----------
+/** Bewertet eine Anzeige gegen das Radar-Profil; wirft, wenn die Antwort nicht auswertbar ist. */
+export async function rateJob(c: AiConfig, model: string, profile: string, job: Pick<Job, 'title' | 'company' | 'location' | 'description'>): Promise<AiResult> {
+  const r = await (await client(c.key)).beta.messages.create({
+    model,
+    max_tokens: 2000, // aktuelle Modelle denken vor der Antwort; das zählt mit
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low' },
+    system: RATING_SYSTEM,
+    messages: [{ role: 'user', content: ratingUser(profile, job) }],
+  });
+  const out = parseAi(r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(''), model);
+  if (!out) throw new Error(`keine auswertbare Antwort (stop_reason: ${r.stop_reason})`);
+  return out;
 }

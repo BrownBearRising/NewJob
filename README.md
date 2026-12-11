@@ -25,6 +25,7 @@ DATA_DIR=../NewJob-data npx tsx src/radar/probe.ts  # Portal-Prüfung: liest rad
 - Die Passphrase ist **nicht wiederherstellbar** – regelmäßig Backup exportieren.
 - Sync optional über ein **separates privates** GitHub-Repo (Fine-grained Token, nur dieses Repo, „Contents: Read and write“). Hochgeladen wird nur Verschlüsseltes. Schlägt der Sync fehl, zeigt die App oben einen roten Hinweis mit Grund.
 - KI im Lebenslauf-Assistenten (Lebenslauf → Master bearbeiten) optional mit eigenem Anthropic-Key: Er liegt verschlüsselt auf dem Gerät (nicht im Sync), Aufrufe gehen direkt vom Browser an Anthropic und senden nur den Text des jeweiligen Schritts. Zusätzlich hat jeder Teil des Editors (Kurzprofile, Stationen, Projekte, Kenntnisse) „Claude fragen“: eigene Frage oder Anweisung bzw. Empfehlung, Vorschlag erst nach „Übernehmen“ im Master.
+- KI-Bewertung manueller Stellen (Bewerbungen → Stelle mit Anzeigentext → „KI-Bewertung“): gleicher Prompt, gleiches Profil (Radar-Config) und gleiches Modell wie der Radar; an Anthropic gehen der Anzeigentext und die Profil-Zusammenfassung (Zielrollen, Skills, Ort, Mindestgehalt, Hinweis).
 - Dieses Repo enthält **nie** persönliche Daten.
 
 ## Deployment
