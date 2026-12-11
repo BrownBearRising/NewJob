@@ -38,10 +38,11 @@ export function parseAi(text: string, model: string): AiResult | undefined {
   }
 }
 
-export async function evaluateWithAi(fetcher: Fetcher, apiKey: string, model: string, profile: string, job: Job): Promise<AiResult | undefined> {
+export async function evaluateWithAi(fetcher: Fetcher, apiKey: string, model: string, profile: string, job: Job): Promise<AiResult> {
   const body = {
     model,
-    max_tokens: 400,
+    max_tokens: 2000, // aktuelle Modelle denken vor der Antwort; das zählt mit
+    output_config: { effort: 'low' },
     system: SYSTEM,
     messages: [
       {
@@ -56,9 +57,11 @@ export async function evaluateWithAi(fetcher: Fetcher, apiKey: string, model: st
     body: JSON.stringify(body),
   });
   if (!r.ok) throw new Error(`Anthropic HTTP ${r.status}`);
-  const j = (await r.json()) as { content?: { type: string; text?: string }[] };
+  const j = (await r.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
   const text = (j.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('');
-  return parseAi(text, model);
+  const res = parseAi(text, model);
+  if (!res) throw new Error(`keine auswertbare Antwort (stop_reason: ${j.stop_reason ?? '?'})`);
+  return res;
 }
 
 export type AiCache = Record<string, AiResult>;
@@ -89,18 +92,17 @@ export async function applyAi(
   const todo = jobs.filter((j) => !cache[j.id]).slice(0, cfg.ai.topN);
   let done = 0;
   let failures = 0;
+  let last = '';
   for (const j of todo) {
     try {
-      const res = await evaluateWithAi(fetcher, apiKey, model, profile, j);
-      if (res) {
-        cache[j.id] = res;
-        done++;
-      }
-    } catch {
-      if (++failures >= 3) break; // z. B. Key ungültig/Limit erreicht → nicht weiter versuchen
+      cache[j.id] = await evaluateWithAi(fetcher, apiKey, model, profile, j);
+      done++;
+    } catch (e) {
+      last = (e as Error).message;
+      if (++failures >= 3) break; // z. B. Key ungültig/Limit erreicht/Antwort abgeschnitten → nicht weiter versuchen
     }
     await new Promise((r) => setTimeout(r, 300));
   }
   attach();
-  return { done, note: failures ? `${failures} Fehler (Key/Limit prüfen)` : undefined };
+  return { done, note: failures ? `${failures} Fehler, zuletzt: ${last}` : undefined };
 }

@@ -54,6 +54,22 @@ describe('KI-Bewertung', () => {
     expect(n).toBe(3);
     expect(r.note).toContain('Fehler');
   });
+  it('nicht auswertbare Antworten zählen als Fehler (mit Abbruchgrund)', async () => {
+    let n = 0;
+    const cut = { ok: true, status: 200, json: async () => ({ content: [{ type: 'thinking', thinking: '' }], stop_reason: 'max_tokens' }) } as Response;
+    const f = (async () => (n++, cut)) as never;
+    const r = await applyAi(f, 'sk-test', cfg, [mk('1'), mk('2'), mk('3'), mk('4'), mk('5')], {});
+    expect(n).toBe(3);
+    expect(r.note).toContain('Fehler');
+    expect(r.note).toContain('max_tokens');
+  });
+  it('lässt Platz fürs Nachdenken und hält es kurz', async () => {
+    let body: any;
+    const f = (async (_u: string, init: RequestInit) => ((body = JSON.parse(init.body as string)), reply({ fit: 50 }))) as never;
+    await applyAi(f, 'sk-test', cfg, [mk('1')], {});
+    expect(body.max_tokens).toBeGreaterThanOrEqual(2000);
+    expect(body.output_config).toEqual({ effort: 'low' });
+  });
   it('ai.enabled=false', async () => {
     const c = structuredClone(cfg);
     c.ai.enabled = false;
