@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { loadAiConfig, tailorVariant, type AiConfig, type Tailoring } from '../ai';
+import { assessKeywords, loadAiConfig, tailorVariant, type AiConfig, type KeywordAssessment, type Tailoring } from '../ai';
 import { checkCv } from '../cv/checks';
 import { cvToText, emptyMaster, fileBase, move, uid, type Bullet, type CvVariant, type MasterCv } from '../cv/model';
 import { bulletsText, linesToBullets, linesToSkills, skillsText } from '../cv/review';
 import { jobKeywords } from '../cv/status';
-import { jobVariant } from '../cv/tailor';
+import { applyKeyword, jobVariant } from '../cv/tailor';
 import { useDocs } from '../hooks';
 import { loadInbox } from '../radar/client';
 import { routeParams } from '../router';
@@ -351,7 +351,71 @@ function ForJob({ m, job, variants, own, onSelect }: { m: MasterCv; job: Job & {
   );
 }
 
-function VariantEditor({ m, jobId }: { m: MasterCv; jobId?: string }) {
+const VERDICT: Record<KeywordAssessment['verdict'], string> = { drin: '≈ sinngemäß drin', ergänzen: '+ belegbar', frage: '? Frage an dich', nicht: '✗ nicht belegt' };
+
+/** Prüfung: fehlende Begriffe von Claude bewerten lassen; ausgewählte Vorschläge gehen in den Master. */
+function KeywordCheck({ m, update, terms, jobText }: { m: MasterCv; update: Upd; terms: string[]; jobText: string }) {
+  const [ai, setAi] = useState<AiConfig | undefined>();
+  const [items, setItems] = useState<KeywordAssessment[] | null>(null);
+  const [pick, setPick] = useState<Record<number, boolean>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => void loadAiConfig().then(setAi), []);
+  const go = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      const r = await assessKeywords(ai!, m, terms, jobText);
+      setItems(r);
+      setPick(Object.fromEntries(r.map((k, i) => [i, k.change !== 'none' && k.verdict !== 'frage'])));
+    } catch (e) {
+      setMsg('Fehler: ' + (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chosen = (items ?? []).filter((k, i) => pick[i] && k.change !== 'none');
+  const apply = () => {
+    update((x) => chosen.forEach((k) => applyKeyword(x, { change: k.change as 'skill' | 'bullet', targetId: k.targetId, text: k.text })));
+    setItems(null);
+    setMsg(`${chosen.length} Vorschläge in den Master übernommen – die Prüfung ist aktualisiert.`);
+  };
+  const bullet = (id: string) => [...m.experience, ...m.projects].flatMap((x) => x.bullets).find((b) => b.id === id)?.text ?? '';
+  const group = (id: string) => m.skills.find((s) => s.id === id)?.group ?? '';
+  return (
+    <div>
+      <div class="row">
+        <button class="ghost" disabled={busy || !ai?.key} title={ai?.key ? '' : 'Zuerst KI-Key unter Einstellungen → KI (Anthropic) eintragen.'} onClick={go}>{busy ? 'Claude bewertet …' : 'Claude: Begriffe bewerten'}</button>
+        {msg && <span class={msg.startsWith('Fehler') ? 'error' : 'muted'}>{msg}</span>}
+      </div>
+      {items && (
+        <div>
+          {items.map((k, i) => (
+            <div class="arow">
+              <div><b>{k.term}</b> · {VERDICT[k.verdict]}</div>
+              {k.reason && <div class="muted">{k.reason}</div>}
+              {k.question && <div>{k.question} <span class="muted">(Haken = ja)</span></div>}
+              {k.change === 'skill' && <label class="inline"><input type="checkbox" checked={!!pick[i]} onChange={() => setPick({ ...pick, [i]: !pick[i] })} /> Kenntnisse „{group(k.targetId)}“ ergänzen um: {k.text}</label>}
+              {k.change === 'bullet' && (
+                <div>
+                  <div class="muted">Vorher: {bullet(k.targetId)}</div>
+                  {k.warning && <div class="error">⚠ {k.warning}</div>}
+                  <label class="inline"><input type="checkbox" checked={!!pick[i]} onChange={() => setPick({ ...pick, [i]: !pick[i] })} /> Nachher: {k.text}</label>
+                </div>
+              )}
+            </div>
+          ))}
+          <div class="row">
+            <button disabled={!chosen.length} onClick={apply}>Ausgewählte übernehmen ({chosen.length})</button>
+            <button class="ghost" onClick={() => setItems(null)}>Verwerfen</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VariantEditor({ m, update, jobId }: { m: MasterCv; update: Upd; jobId?: string }) {
   const variants = useDocs<CvVariant>('cv-variant');
   const jobs = useDocs<Job>('job');
   const [sel, setSel] = useState<string>('');
@@ -423,6 +487,7 @@ function VariantEditor({ m, jobId }: { m: MasterCv; jobId?: string }) {
         <textarea rows={3} placeholder="Anzeigentext einfügen…" value={jobText} onInput={(e) => setJobText(val(e))} />
         <ul>{res.findings.map((f) => <li class={f.severity === 'warn' ? 'error' : 'muted'}>{f.severity === 'ok' ? '✓' : f.severity === 'warn' ? '⚠' : 'ℹ'} {f.text}</li>)}</ul>
         {res.missing.length > 0 && <p><b>In der Anzeige, aber nicht im Lebenslauf:</b> {res.missing.join(', ')}<br /><span class="muted">Nur ergänzen, wenn du es wirklich kannst.</span></p>}
+        {res.missing.length > 0 && <KeywordCheck key={res.missing.join('|')} m={m} update={update} terms={res.missing} jobText={jobText} />}
         {res.present.length > 0 && <p><b>Passt:</b> {res.present.join(', ')}</p>}
         <div class="row"><button onClick={print}>Als PDF drucken/speichern</button></div>
         <p class="muted">Im Druckdialog „Als PDF speichern“ wählen, A4, Ränder Standard, Kopf-/Fußzeilen aus. Das PDF enthält echten Text (ATS-tauglich).</p>
@@ -448,7 +513,7 @@ export function Cv() {
         <a href="#/analyse" class="btnlink">📊 Analyse Anzeigen ↔ Lebenslauf</a>
       </div>
       {tab === 'master' && <MasterEditor m={m} update={update} replace={replace} />}
-      {tab === 'variant' && <VariantEditor m={m} jobId={routeParams().job} />}
+      {tab === 'variant' && <VariantEditor m={m} update={update} jobId={routeParams().job} />}
       {tab === 'letter' && <Letters m={m} />}
       {tab === 'mappe' && <Mappe m={m} />}
     </section>

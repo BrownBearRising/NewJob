@@ -1,4 +1,5 @@
 // Lebenslauf auf eine Stelle zuschneiden: Master als Übersicht für Claude, Ergebnis als eigene Variante pro Stelle.
+import { has } from './checks';
 import type { CvVariant, MasterCv } from './model';
 
 /** Master mit IDs für den Zuschnitt – ohne Name, Kontaktdaten und Firmennamen der Stationen. */
@@ -33,4 +34,16 @@ export function jobVariant(m: MasterCv, base: CvVariant | undefined, job: { id: 
     hidden: { ...(base?.hidden ?? {}), ...Object.fromEntries((s?.hide ?? []).map((id) => [id, true])) },
     jobId: job.id,
   };
+}
+
+export type KeywordChange = { change: 'skill' | 'bullet'; targetId: string; text: string };
+
+/** Übernimmt einen ausgewählten Begriff in den Master: an Kenntnisgruppe anhängen (nicht doppelt) oder Stichpunkt ersetzen (ID bleibt). */
+export function applyKeyword(m: MasterCv, k: KeywordChange): void {
+  if (k.change === 'skill') {
+    const g = m.skills.find((s) => s.id === k.targetId);
+    if (g && !has(g.items, k.text)) g.items = g.items.trim() ? `${g.items}, ${k.text}` : k.text;
+    return;
+  }
+  for (const b of [...m.experience, ...m.projects].flatMap((x) => x.bullets)) if (b.id === k.targetId) b.text = k.text;
 }

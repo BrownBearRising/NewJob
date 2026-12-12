@@ -19,7 +19,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }));
 vi.mock('@anthropic-ai/sdk/helpers/beta/json-schema.mjs', () => ({ betaJSONSchemaOutputFormat: (schema: unknown) => ({ type: 'json_schema', schema }) }));
 
-const { draftActivity, followUp, generateQuestions, rateJob, reviewBlock, tailorVariant, suggestBullet, suggestSummary, testAi } = await import('./ai');
+const { assessKeywords, draftActivity, followUp, generateQuestions, rateJob, reviewBlock, tailorVariant, suggestBullet, suggestSummary, testAi } = await import('./ai');
 const cfg = { key: 'sk-ant-test', model: 'claude-opus-5-5' };
 const last = () => created[created.length - 1].req;
 
@@ -172,5 +172,34 @@ describe('tailorVariant (Lebenslauf auf eine Stelle zuschneiden)', () => {
     const s = await tailorVariant(cfg, m, variants, job);
     expect(s).toMatchObject({ baseVariantId: 'v1', summaryId: 's1' });
     expect(s.warning).toContain('15');
+  });
+});
+
+describe('assessKeywords (fehlende Begriffe bewerten)', () => {
+  const m = {
+    ...emptyMaster(),
+    experience: [{ id: 'x1', title: 'Testkoordinator', company: 'Geheim GmbH', place: '', from: '05/2021', to: 'heute', bullets: [{ id: 'b1', text: 'Testkoordination für HiL' }] }],
+    skills: [{ id: 'k1', group: 'Methoden', items: 'Agile' }],
+  };
+  const item = (o: object) => ({ term: '', verdict: 'drin', reason: 'r', question: '', change: 'none', targetId: '', text: '', ...o });
+
+  it('schickt Begriffe, Anzeige und Master ohne Firmennamen und hält sich an die erlaubten Änderungen', async () => {
+    reply = { parsed_output: { items: [
+      item({ term: 'Testmanagement', change: 'bullet', targetId: 'b1', text: 'Testmanagement und -koordination für HiL' }),
+      item({ term: 'Scrum', verdict: 'frage', change: 'skill', targetId: 'k1', text: 'Scrum', question: 'Hast du mit Scrum gearbeitet?' }),
+      item({ term: 'ISTQB', verdict: 'nicht', change: 'skill', targetId: 'k1', text: 'ISTQB' }),
+      item({ term: 'CI/CD', verdict: 'ergänzen', change: 'bullet', targetId: 'b1', text: 'CI/CD für HiL' }),
+      item({ term: 'V-Modell', change: 'skill', targetId: 'zz', text: 'V-Modell' }),
+    ] }, stop_reason: 'end_turn' };
+    const r = await assessKeywords(cfg, m, ['Testmanagement', 'Scrum', 'ISTQB', 'CI/CD', 'V-Modell'], 'Anzeige mit Testmanagement');
+    expect(r.map((x) => `${x.term}:${x.change}`)).toEqual(['Testmanagement:bullet', 'Scrum:skill', 'ISTQB:none', 'CI/CD:none', 'V-Modell:none']);
+    const content = last().messages[0].content;
+    for (const t of ['Testmanagement, Scrum, ISTQB', 'Anzeige mit Testmanagement', '[b1] Testkoordination für HiL', '[k1] Methoden: Agile']) expect(content).toContain(t);
+    expect(content).not.toContain('Geheim');
+  });
+
+  it('warnt bei neuen Zahlen in einem umformulierten Stichpunkt', async () => {
+    reply = { parsed_output: { items: [item({ term: 'Testmanagement', change: 'bullet', targetId: 'b1', text: 'Testmanagement für 12 HiL-Systeme' })] }, stop_reason: 'end_turn' };
+    expect((await assessKeywords(cfg, m, ['Testmanagement'], ''))[0].warning).toContain('12');
   });
 });

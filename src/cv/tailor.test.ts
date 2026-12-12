@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyMaster, type MasterCv } from './model';
-import { jobVariant, masterOutline } from './tailor';
+import { applyKeyword, jobVariant, masterOutline } from './tailor';
 
 const m: MasterCv = {
   ...emptyMaster(),
@@ -31,5 +31,19 @@ describe('jobVariant', () => {
   });
   it('ohne Vorschlag: Kopie der Basis', () => {
     expect(jobVariant(m, base, { id: 'j1', company: 'IABG', title: 'Testmanager' })).toMatchObject({ headline: 'Testmanager', summaryId: 's1', hidden: { b9: true } });
+  });
+});
+
+describe('applyKeyword (Begriff in den Master übernehmen)', () => {
+  it('hängt einen Begriff an die Kenntnisgruppe an – nicht doppelt', () => {
+    const x = structuredClone(m);
+    applyKeyword(x, { change: 'skill', targetId: 'k1', text: 'Scrum' });
+    applyKeyword(x, { change: 'skill', targetId: 'k1', text: 'scrum' });
+    expect(x.skills[0].items).toBe('MCP, Agentic AI, Scrum');
+  });
+  it('formuliert einen Stichpunkt um und behält seine ID', () => {
+    const x = structuredClone(m);
+    applyKeyword(x, { change: 'bullet', targetId: 'b2', text: 'Agentische Workflows und Testautomatisierung' });
+    expect(x.projects[0].bullets[0]).toEqual({ id: 'b2', text: 'Agentische Workflows und Testautomatisierung' });
   });
 });
