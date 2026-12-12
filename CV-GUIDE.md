@@ -52,9 +52,9 @@ Erkennung an der Bewerbungs-URL ⚠ (Erfahrungswerte, nicht recherchiert; der Ra
 
 **Bulletpoint-Formel:** *Verb + was + wie/womit + messbares Ergebnis.* Quelle: Ratgeber empfehlen mindestens eine Zahl je Punkt (Budget, Laufzeit, Teamgröße, Ergebnis) ([Novoresume](https://novoresume.com/de/ressourcen/lebenslauf-beispiele/it-projektmanager)). Zur *Wirkung* quantifizierter Punkte auf Rückläufe fand die Recherche keine belastbare Studie ⚠.
 - PM: „Leitete 12-köpfiges, verteiltes Team (3 Standorte) für Migration von X; Budget 2,4 Mio. €, Go-live termingerecht, −18 % Betriebskosten.“
-- Test/Validation: „Baute Teststrategie und Regressionsautomatisierung (Python/Robot Framework) auf; Testlaufzeit −60 %, Fehlerquote in Produktion −35 %.“
+<!-- - Test/Validation: „Baute Teststrategie und Regressionsautomatisierung (Python/Robot Framework) auf; Testlaufzeit −60 %, Fehlerquote in Produktion −35 %.“
 - Systemintegration: „Integrierte 14 Subsysteme über REST/MQTT in CI/CD-Pipeline; Integrationszyklus von 4 Wochen auf 5 Tage.“
-*(Beispiele, Zahlen frei erfunden – nur eigene, wahre Zahlen verwenden.)*
+ -->*(Beispiele, Zahlen frei erfunden – nur eigene, wahre Zahlen verwenden.)*
 
 **Keyword-Fundus (nur Zutreffendes!) – im Tool als Auswahlliste, getrennt nach Gebiet:** ⚠ (aus allgemeinem Fachwissen, nicht aus der Recherche; teils Quelle: [jobrise](https://jobrise.io/de/blog/lebenslauf-project-manager-beispiele-keywords-2026/) für Projektmanagement)
 - **Projektmanagement:** Projektplanung, Budget-/Ressourcen-/Risiko-/Stakeholder-Management, Change Management, Lieferantensteuerung, Reporting, Scrum, Kanban, SAFe, PMP, PRINCE2, IPMA, Jira, Azure DevOps, MS Project, Confluence.

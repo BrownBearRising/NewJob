@@ -33,3 +33,4 @@ als *Merken* oder *Bewerben* markiere, und aus mindestens 1 davon lege ich im Tr
 ## Offene Entscheidungen
 - [ ] **Radar-Profil**: Seniorität, konkrete Muss-Skills, Branchenpräferenz und Firmen-Blacklist festlegen (JOBRADAR.md §9). Aufgeschoben am 2026-12-02
 - [ ] **Seitenzugriff**: Zugriffsschutz vor der Seite (z. B. Cloudflare Access) oder nicht; laut PLAN.md „vermutlich unnötig“. Aufgeschoben am 2026-12-01
+- [ ] **Lebenslauf: Zahlen und Bestätigungen**: Fragen a–n zur aktuellen Station beantworten (stehen im privaten Entwurf `exports/lebenslauf-entwurf.md`, nicht im Repo). Aufgeschoben am 2026-12-03
