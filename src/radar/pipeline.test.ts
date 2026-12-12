@@ -68,6 +68,8 @@ describe('evaluate/rank', () => {
     [{ location: 'US - Remote', remote: true }, 'Ausland'],
     [{ location: 'Ontario - Remote', remote: true }, 'Ausland'],
     [{ location: 'Washington, DC', remote: true }, 'Ausland'],
+    [{ location: 'Remote - AMER', remote: true }, 'Ausland'],
+    [{ title: 'IT-Projektleiter Systemintegration (AMER)', location: 'Remote', remote: true }, 'Ausland'],
     [{ publishedAt: '2026-10-01T00:00:00Z' }, 'alt'],
     [{ title: 'Koch' , description: ''}, 'Zielrolle'],
   ])('verwirft %j', (o, why) => {
@@ -77,6 +79,9 @@ describe('evaluate/rank', () => {
   });
   it('Remote außerhalb des Radius bleibt', () => {
     expect(evaluate(mk({ location: 'Hamburg', remote: true }), cfg, NOW.getTime()).keep).toBe(true);
+  });
+  it('Region EMEA im Titel bleibt', () => {
+    expect(evaluate(mk({ title: 'IT-Projektleiter Systemintegration (EMEA)', location: 'Remote', remote: true }), cfg, NOW.getTime()).keep).toBe(true);
   });
   it.each(['Remote - Germany', 'Remote (EMEA)', 'Deutschland'])('Remote in Deutschland/EMEA bleibt: %s', (location) => {
     expect(evaluate(mk({ location, remote: true }), cfg, NOW.getTime()).keep).toBe(true);

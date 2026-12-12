@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { RadarConfig } from './config';
 import { CATEGORY_LABEL, classify, DEFAULT_PREFS, type Category } from './companyType';
-import { distanceKm, isForeign } from './geo';
+import { distanceKm, foreignRegionInTitle, isForeign } from './geo';
 import { norm, squash } from './text';
 import type { Job } from './types';
 
@@ -106,7 +106,7 @@ export function evaluate(j: Job, cfg: RadarConfig, now = Date.now()): Verdict {
     return drop(`Ort „${j.location}“ nicht im Radius`);
   }
 
-  if (!cfg.location.allowAbroad && isForeign(j.location)) return drop(`Ausland (${j.location})`);
+  if (!cfg.location.allowAbroad && (isForeign(j.location) || foreignRegionInTitle(j.title))) return drop(`Ausland (${j.location || j.title})`);
 
   const must = cfg.skills.must.filter((s) => !hasSkill(text, s));
   if (must.length) return drop(`Muss-Skill fehlt: ${must[0]}`);
