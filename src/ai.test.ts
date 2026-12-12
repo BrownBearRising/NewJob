@@ -19,7 +19,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }));
 vi.mock('@anthropic-ai/sdk/helpers/beta/json-schema.mjs', () => ({ betaJSONSchemaOutputFormat: (schema: unknown) => ({ type: 'json_schema', schema }) }));
 
-const { assessKeywords, draftActivity, followUp, generateQuestions, rateJob, reviewBlock, tailorVariant, suggestBullet, suggestSummary, testAi } = await import('./ai');
+const { assessKeywords, screenCv, draftActivity, followUp, generateQuestions, rateJob, reviewBlock, tailorVariant, suggestBullet, suggestSummary, testAi } = await import('./ai');
 const cfg = { key: 'sk-ant-test', model: 'claude-opus-5-5' };
 const last = () => created[created.length - 1].req;
 
@@ -201,5 +201,24 @@ describe('assessKeywords (fehlende Begriffe bewerten)', () => {
   it('warnt bei neuen Zahlen in einem umformulierten Stichpunkt', async () => {
     reply = { parsed_output: { items: [item({ term: 'Testmanagement', change: 'bullet', targetId: 'b1', text: 'Testmanagement für 12 HiL-Systeme' })] }, stop_reason: 'end_turn' };
     expect((await assessKeywords(cfg, m, ['Testmanagement'], ''))[0].warning).toContain('12');
+  });
+});
+
+describe('screenCv (Bewertung wie ein Recruiter)', () => {
+  const cvText = 'Testmanager\nKurzprofil\nTestkoordinator mit 9 Jahren Erfahrung in HiL-Tests.';
+  const job = { title: 'Testmanager', company: 'IABG', description: 'Muss: HiL. Muss: ISTQB.' };
+  const r = (o: object) => ({ text: 'x', kind: 'muss', knockout: false, status: 'erfüllt', evidence: '', note: '', ...o });
+
+  it('schickt Lebenslauf und Anzeige, prüft Belege und rechnet die Punktzahl selbst', async () => {
+    reply = { parsed_output: { requirements: [
+      r({ text: 'HiL', evidence: '9 Jahren Erfahrung in HiL-Tests' }),
+      r({ text: 'Teamleitung', evidence: 'Leitung von 10 Personen' }),
+      r({ text: 'ISTQB', knockout: true, status: 'fehlt' }),
+    ], titleFit: { level: 'hoch', note: 'Titel passt' }, strengths: ['HiL'], gaps: ['ISTQB'], advice: 'Bewerben, ISTQB-Plan nennen.' }, stop_reason: 'end_turn' };
+    const s = await screenCv(cfg, cvText, job);
+    expect(s.requirements.map((x) => x.status)).toEqual(['erfüllt', 'fehlt', 'fehlt']);
+    expect(s).toMatchObject({ score: 33, grade: 'D', verdict: 'Einladung unwahrscheinlich', knockouts: ['ISTQB'], titleFit: { level: 'hoch', note: 'Titel passt' }, advice: 'Bewerben, ISTQB-Plan nennen.' });
+    for (const t of ['Zeiträumen', 'letzten 3 Jahre', 'Synonyme']) expect(last().system).toContain(t);
+    for (const t of ['Testkoordinator mit 9 Jahren', 'Muss: ISTQB.', 'Firma: IABG']) expect(last().messages[0].content).toContain(t);
   });
 });

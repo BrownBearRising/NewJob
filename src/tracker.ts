@@ -1,3 +1,4 @@
+import type { ScreenResult } from './cv/screen';
 import type { AiResult } from './radar/types';
 // Bewerbungs-Tracker: Status-Logik, Fälligkeiten, Kalender-Export, Nachfass-Mail.
 import { salutation } from './cv/letter';
@@ -14,6 +15,7 @@ export interface Job {
   url: string;
   location?: string;
   ai?: AiResult; // KI-Bewertung (Radar oder manuell, gleicher Maßstab)
+  screen?: ScreenResult; // Bewertung des Lebenslaufs gegen die Anzeige
   status: Status;
   description?: string;
   source?: string;

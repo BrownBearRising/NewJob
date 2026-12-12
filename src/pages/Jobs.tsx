@@ -62,6 +62,7 @@ function JobCard({ j }: { j: Job & { id: string } }) {
           <b>{j.title}</b> · {j.company}
           {j.url && <> · <a href={j.url} target="_blank" rel="noopener noreferrer">Anzeige</a></>}
           {j.ai && <> <span class={j.ai.fit >= 70 ? 'badge hi' : 'badge'} title={j.ai.summary}>KI {j.ai.fit}</span></>}
+          {j.screen && <> <span class={j.screen.score >= 70 ? 'badge hi' : 'badge'} title={`${j.screen.verdict} – Variante „${j.screen.variant ?? ''}“`}>CV {j.screen.score}{j.screen.grade ? ` · ${j.screen.grade}` : ''}</span></>}
         </div>
         <button class="ghost" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '▲' : '▼'}</button>
       </div>

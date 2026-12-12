@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { assessKeywords, loadAiConfig, tailorVariant, type AiConfig, type KeywordAssessment, type Tailoring } from '../ai';
+import { assessKeywords, loadAiConfig, screenCv, tailorVariant, type AiConfig, type KeywordAssessment, type Tailoring } from '../ai';
 import { checkCv } from '../cv/checks';
 import { cvToText, emptyMaster, fileBase, move, uid, type Bullet, type CvVariant, type MasterCv } from '../cv/model';
 import { bulletsText, linesToBullets, linesToSkills, skillsText } from '../cv/review';
 import { jobKeywords } from '../cv/status';
 import { applyKeyword, jobVariant } from '../cv/tailor';
+import type { ReqStatus, ScreenResult } from '../cv/screen';
 import { useDocs } from '../hooks';
 import { loadInbox } from '../radar/client';
 import { routeParams } from '../router';
@@ -415,6 +416,61 @@ function KeywordCheck({ m, update, terms, jobText }: { m: MasterCv; update: Upd;
   );
 }
 
+const ICON: Record<ReqStatus, string> = { erfüllt: '✓', teilweise: '◐', fehlt: '✗' };
+
+/** Abschlussbewertung: Claude bewertet jede Anforderung mit wörtlichem Zitat, die App rechnet die Punktzahl; Ergebnis an der Stelle im Tracker. */
+function ScreenCheck({ m, v, job, jobText, keywordPct }: { m: MasterCv; v: CvVariant; job?: Job & { id: string }; jobText: string; keywordPct?: number }) {
+  const [ai, setAi] = useState<AiConfig | undefined>();
+  const [r, setR] = useState<ScreenResult | undefined>(job?.screen);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => void loadAiConfig().then(setAi), []);
+  const go = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const cvText = cvToText({ ...m, name: '', email: '', phone: '', links: '' }, v); // ohne Name und Kontaktdaten
+      const res: ScreenResult = { ...(await screenCv(ai!, cvText, { title: job?.title ?? '', company: job?.company ?? '', description: jobText })), at: new Date().toISOString().slice(0, 10), variant: v.name, keywordPct };
+      setR(res);
+      if (job) await save<Job>('job', { ...job, screen: res }, job.id);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const muss = r?.requirements.filter((q) => q.kind === 'muss') ?? [];
+  const kann = r?.requirements.filter((q) => q.kind === 'kann') ?? [];
+  return (
+    <div>
+      <div class="row">
+        <button disabled={busy || !ai?.key || !jobText.trim()} title={ai?.key ? '' : 'Zuerst KI-Key unter Einstellungen → KI (Anthropic) eintragen.'} onClick={go}>{busy ? 'Claude bewertet …' : r ? 'Neu bewerten (wie ein Recruiter)' : 'Claude: Bewertung wie ein Recruiter'}</button>
+        {err && <span class="error">{err}</span>}
+      </div>
+      {r && (
+        <div class="ai">
+          <p><b>Passung {r.score}/100 – {r.verdict}</b> · <b>Grad {r.grade}</b> <span class="muted">(Logik wie Workday HiredScore)</span>{r.keywordPct !== undefined && <> · Wortabgleich {r.keywordPct} %</>} · Muss erfüllt {muss.filter((q) => q.status === 'erfüllt').length}/{muss.length}</p>
+          {r.titleFit && <p>Titel-/Rollenpassung: <b>{r.titleFit.level}</b> <span class="muted">– {r.titleFit.note}</span></p>}
+          {r.knockouts.length > 0 && <p class="error">⚠ Ausschlusskriterium fehlt: {r.knockouts.join(', ')}</p>}
+          <ul>
+            {[...muss, ...kann].map((q) => (
+              <li>
+                {ICON[q.status]} <b>{q.text}</b> <span class="muted">({q.kind}{q.knockout ? ', Ausschluss' : ''})</span>
+                {q.evidence && <div class="muted">„{q.evidence}“</div>}
+                {q.note && <div class="muted">{q.note}</div>}
+              </li>
+            ))}
+          </ul>
+          {r.strengths.length > 0 && <p><b>Stärken:</b> {r.strengths.join(' · ')}</p>}
+          {r.gaps.length > 0 && <p><b>Lücken/Risiken:</b> {r.gaps.join(' · ')}</p>}
+          {r.advice && <p><b>Empfehlung:</b> {r.advice}</p>}
+          <p class="muted">Variante „{r.variant}“, {r.at}. Passung: erfüllt 1, teilweise ½, fehlt 0; Muss zählt doppelt; fehlendes Ausschlusskriterium → unter 40. Grad: A = alle Muss + über die Hälfte der Kann + Passung ab 70, B = alle Muss, C = über die Hälfte der Muss, D = sonst. Ältere Erfahrung (über 3 Jahre) und zu wenige Jahre zählen nur „teilweise“. Das ist die Passung, keine Erfolgsquote – Ausschluss-Pflichtfragen im Bewerbungsformular wahrheitsgemäß beantworten.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function VariantEditor({ m, update, jobId }: { m: MasterCv; update: Upd; jobId?: string }) {
   const variants = useDocs<CvVariant>('cv-variant');
   const jobs = useDocs<Job>('job');
@@ -488,6 +544,7 @@ function VariantEditor({ m, update, jobId }: { m: MasterCv; update: Upd; jobId?:
         <ul>{res.findings.map((f) => <li class={f.severity === 'warn' ? 'error' : 'muted'}>{f.severity === 'ok' ? '✓' : f.severity === 'warn' ? '⚠' : 'ℹ'} {f.text}</li>)}</ul>
         {res.missing.length > 0 && <p><b>In der Anzeige, aber nicht im Lebenslauf:</b> {res.missing.join(', ')}<br /><span class="muted">Nur ergänzen, wenn du es wirklich kannst.</span></p>}
         {res.missing.length > 0 && <KeywordCheck key={res.missing.join('|')} m={m} update={update} terms={res.missing} jobText={jobText} />}
+        <ScreenCheck key={`${pick}|${cur.id}`} m={m} v={cur} job={jobs.find((j) => j.id === pick)} jobText={jobText} keywordPct={res.present.length + res.missing.length ? Math.round((100 * res.present.length) / (res.present.length + res.missing.length)) : undefined} />
         {res.present.length > 0 && <p><b>Passt:</b> {res.present.join(', ')}</p>}
         <div class="row"><button onClick={print}>Als PDF drucken/speichern</button></div>
         <p class="muted">Im Druckdialog „Als PDF speichern“ wählen, A4, Ränder Standard, Kopf-/Fußzeilen aus. Das PDF enthält echten Text (ATS-tauglich).</p>
