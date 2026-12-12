@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { emptyMaster } from './cv/model';
 
 const created: { opts: any; req: any }[] = [];
 let reply: any;
@@ -18,7 +19,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }));
 vi.mock('@anthropic-ai/sdk/helpers/beta/json-schema.mjs', () => ({ betaJSONSchemaOutputFormat: (schema: unknown) => ({ type: 'json_schema', schema }) }));
 
-const { draftActivity, followUp, generateQuestions, rateJob, reviewBlock, suggestBullet, suggestSummary, testAi } = await import('./ai');
+const { draftActivity, followUp, generateQuestions, rateJob, reviewBlock, tailorVariant, suggestBullet, suggestSummary, testAi } = await import('./ai');
 const cfg = { key: 'sk-ant-test', model: 'claude-opus-5-5' };
 const last = () => created[created.length - 1].req;
 
@@ -140,5 +141,36 @@ describe('rateJob (manuelle Stelle bewerten)', () => {
   it('meldet einen Fehler, wenn die Antwort nicht auswertbar ist', async () => {
     reply = { content: [{ type: 'text', text: 'Kann ich nicht sagen.' }], stop_reason: 'max_tokens' };
     await expect(rateJob(cfg, 'claude-sonnet-5-5', profile, job)).rejects.toThrow('max_tokens');
+  });
+});
+
+describe('tailorVariant (Lebenslauf auf eine Stelle zuschneiden)', () => {
+  const m = {
+    ...emptyMaster(),
+    headline: 'Testmanager',
+    summaries: [{ id: 's1', label: 'Test', text: 'Testprofil mit 9 Jahren' }],
+    experience: [{ id: 'x1', title: 'Testkoordinator', company: 'Geheim GmbH', place: '', from: '05/2021', to: 'heute', bullets: [{ id: 'b1', text: 'HiL-Tests' }, { id: 'b2', text: 'Webseiten gepflegt' }] }],
+    projects: [{ id: 'p1', title: 'Alt', role: 'R', context: '', period: '', bullets: [] }],
+    skills: [{ id: 'k1', group: 'KI', items: 'MCP' }],
+  };
+  const variants = [{ id: 'v1', name: 'Test & Validation', headline: 'Testmanager', summaryId: 's1', hidden: {} }];
+  const job = { title: 'Testmanager KI', company: 'IABG', description: 'Wir suchen HiL und MCP.' };
+
+  it('schickt Anzeige und Master ohne Firmennamen, behält nur bekannte IDs und keine ganzen Stationen', async () => {
+    reply = { parsed_output: { baseVariantId: 'v1', summaryId: 's1', headline: 'Testmanager HiL & KI', hide: [{ id: 'b2', reason: 'irrelevant' }, { id: 'x1', reason: 'Station' }, { id: 'zz', reason: 'unbekannt' }, { id: 'p1', reason: 'alt' }], keywords: [{ term: 'MCP', supported: true, where: 'Kenntnisse' }], note: 'Passt.' }, stop_reason: 'end_turn' };
+    const s = await tailorVariant(cfg, m, variants, job);
+    expect(s.hide.map((h) => h.id)).toEqual(['b2', 'p1']);
+    expect(s).toMatchObject({ baseVariantId: 'v1', summaryId: 's1', headline: 'Testmanager HiL & KI', note: 'Passt.' });
+    expect(s.warning).toBeUndefined();
+    const content = last().messages[0].content;
+    for (const t of ['Wir suchen HiL und MCP.', '[b2] Webseiten gepflegt', '[v1] Test & Validation', '[s1] Test']) expect(content).toContain(t);
+    expect(content).not.toContain('Geheim');
+  });
+
+  it('ersetzt unbekannte Variante/Kurzprofil und warnt bei fremden Zahlen in der Titelzeile', async () => {
+    reply = { parsed_output: { baseVariantId: 'xx', summaryId: 'yy', headline: 'Testmanager mit 15 Jahren', hide: [], keywords: [], note: '' }, stop_reason: 'end_turn' };
+    const s = await tailorVariant(cfg, m, variants, job);
+    expect(s).toMatchObject({ baseVariantId: 'v1', summaryId: 's1' });
+    expect(s.warning).toContain('15');
   });
 });

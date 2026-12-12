@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { loadAiConfig, type AiConfig } from '../ai';
+import { loadAiConfig, tailorVariant, type AiConfig, type Tailoring } from '../ai';
 import { checkCv } from '../cv/checks';
 import { cvToText, emptyMaster, fileBase, move, uid, type Bullet, type CvVariant, type MasterCv } from '../cv/model';
 import { bulletsText, linesToBullets, linesToSkills, skillsText } from '../cv/review';
 import { jobKeywords } from '../cv/status';
+import { jobVariant } from '../cv/tailor';
 import { useDocs } from '../hooks';
 import { loadInbox } from '../radar/client';
+import { routeParams } from '../router';
 import type { Job as RadarJob } from '../radar/types';
 import { list, remove, save } from '../store';
 import { deleteFile, getFile, loadConfig } from '../sync';
@@ -267,12 +269,104 @@ export function Sheet({ m, v }: { m: MasterCv; v: CvVariant }) {
   );
 }
 
-function VariantEditor({ m }: { m: MasterCv }) {
+/** Karte „Für diese Stelle“: eigene Variante pro Stelle, auf Wunsch mit Zuschnitt-Vorschlag von Claude (nur Auswahl, kein neuer Text). */
+function ForJob({ m, job, variants, own, onSelect }: { m: MasterCv; job: Job & { id: string }; variants: (CvVariant & { id: string })[]; own?: CvVariant & { id: string }; onSelect: (id: string) => void }) {
+  const [ai, setAi] = useState<AiConfig | undefined>();
+  const [s, setS] = useState<Tailoring | null>(null);
+  const [skip, setSkip] = useState<Record<string, boolean>>({}); // abgewählte Ausblend-Vorschläge
+  const [baseId, setBaseId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => void loadAiConfig().then(setAi), []);
+  const text = job.description?.trim() ?? '';
+  const go = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      setS(await tailorVariant(ai!, m, variants.filter((v) => !v.jobId), { title: job.title, company: job.company, description: text }));
+      setSkip({});
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const store = async (v: CvVariant) => onSelect(await save<CvVariant>('cv-variant', v, own?.id));
+  const accept = () => {
+    if (!s) return;
+    void store(jobVariant(m, variants.find((v) => v.id === s.baseVariantId), job, { summaryId: s.summaryId, headline: s.headline, hide: s.hide.filter((h) => !skip[h.id]).map((h) => h.id) }));
+    setS(null);
+  };
+  const label = new Map<string, string>([
+    ...m.experience.flatMap((e) => e.bullets.map((b) => [b.id, b.text] as [string, string])),
+    ...m.projects.flatMap((p) => [[p.id, `Projekt: ${p.title}`] as [string, string], ...p.bullets.map((b) => [b.id, b.text] as [string, string])]),
+    ...m.skills.map((k) => [k.id, `Kenntnisse: ${k.group}`] as [string, string]),
+  ]);
+  return (
+    <div class="card no-print">
+      <h2>Für diese Stelle: {job.company} – {job.title}</h2>
+      {own ? <p>✓ Eigene Variante „{own.name}“ ist ausgewählt – Prüfung und PDF unten beziehen sich darauf.</p> : <p class="muted">Noch keine Variante für diese Stelle.</p>}
+      {!text && <p class="muted">Ohne Anzeigentext kein KI-Vorschlag – Text im Tracker bei der Stelle einfügen.</p>}
+      <div class="row">
+        <button disabled={busy || !ai?.key || !text} title={ai?.key ? '' : 'Zuerst KI-Key unter Einstellungen → KI (Anthropic) eintragen.'} onClick={go}>{busy ? 'Claude schneidet zu …' : own ? 'Claude: neu vorschlagen' : 'Claude: Zuschnitt vorschlagen'}</button>
+        {!own && variants.length > 0 && (
+          <>
+            <select value={baseId} onChange={(e) => setBaseId(val(e))}>{variants.filter((v) => !v.jobId).map((v) => <option value={v.id}>{v.name}</option>)}</select>
+            <button class="ghost" onClick={() => void store(jobVariant(m, variants.find((v) => v.id === baseId) ?? variants.find((v) => !v.jobId), job))}>Ohne KI: Variante kopieren</button>
+          </>
+        )}
+      </div>
+      {err && <p class="error">{err}</p>}
+      {s && (
+        <div class="arow">
+          {s.note && <p>{s.note}</p>}
+          <p><b>Basis:</b> {variants.find((v) => v.id === s.baseVariantId)?.name ?? '–'} · <b>Kurzprofil:</b> {m.summaries.find((x) => x.id === s.summaryId)?.label ?? '–'}</p>
+          {s.warning && <div class="error">⚠ {s.warning}</div>}
+          <label>Titelzeile<input value={s.headline} onInput={(e) => setS({ ...s, headline: val(e) })} /></label>
+          {s.hide.length > 0 && (
+            <div>
+              <b>Ausblenden ({s.hide.filter((h) => !skip[h.id]).length} von {s.hide.length}):</b>
+              {s.hide.map((h) => (
+                <div>
+                  <label class="inline"><input type="checkbox" checked={!skip[h.id]} onChange={() => setSkip({ ...skip, [h.id]: !skip[h.id] })} /> {(label.get(h.id) ?? h.id).slice(0, 90)}</label>
+                  <span class="muted"> – {h.reason}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {s.keywords.length > 0 && (
+            <div>
+              <b>Anforderungen der Anzeige:</b>
+              <ul>{s.keywords.map((k) => <li class={k.supported ? '' : 'muted'}>{k.supported ? '✓' : '✗'} {k.term} – {k.where}</li>)}</ul>
+              <p class="muted">✗ = im Master nicht belegt: nicht aufnehmen – außer du kannst es wirklich, dann im Master ergänzen.</p>
+            </div>
+          )}
+          <div class="row">
+            <button onClick={accept}>{own ? 'Übernehmen (Variante dieser Stelle ersetzen)' : 'Übernehmen (Variante anlegen)'}</button>
+            <button class="ghost" onClick={() => setS(null)}>Verwerfen</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VariantEditor({ m, jobId }: { m: MasterCv; jobId?: string }) {
   const variants = useDocs<CvVariant>('cv-variant');
   const jobs = useDocs<Job>('job');
   const [sel, setSel] = useState<string>('');
   const [jobText, setJobText] = useState('');
+  const [pick, setPick] = useState('');
+  const job = jobId ? jobs.find((j) => j.id === jobId) : undefined;
+  const own = jobId ? variants.find((v) => v.jobId === jobId) : undefined;
+  useEffect(() => {
+    if (own && !sel) setSel(own.id);
+  }, [own?.id]);
+  useEffect(() => {
+    if (job) (setPick(job.id), setJobText(job.description ?? ''));
+  }, [job?.id]);
   const cur = variants.find((x) => x.id === sel) ?? variants[0];
+  const forJob = job && <ForJob m={m} job={job} variants={variants} own={own} onSelect={setSel} />;
 
   const create = async () => {
     const name = prompt('Name der Variante (z. B. „Testmanagement“)', '');
@@ -294,7 +388,7 @@ function VariantEditor({ m }: { m: MasterCv }) {
   };
 
   if (!variants.length || !cur)
-    return <div class="card"><p class="muted">Noch keine Variante. Eine Variante wählt aus dem Master aus, was für eine Rolle/Anzeige passt.</p><button onClick={create}>+ Erste Variante</button></div>;
+    return <div>{forJob}<div class="card"><p class="muted">Noch keine Variante. Eine Variante wählt aus dem Master aus, was für eine Rolle/Anzeige passt.</p><button onClick={create}>+ Erste Variante</button></div></div>;
 
   const Check = ({ id, label }: { id: string; label: string }) => (
     <label class="inline"><input type="checkbox" checked={!cur.hidden[id]} onChange={() => toggle(id)} /> {label}</label>
@@ -302,6 +396,7 @@ function VariantEditor({ m }: { m: MasterCv }) {
 
   return (
     <div>
+      {forJob}
       <div class="card no-print">
         <div class="row">
           <select value={cur.id} onChange={(e) => setSel(val(e))}>{variants.map((v) => <option value={v.id}>{v.name}</option>)}</select>
@@ -323,7 +418,7 @@ function VariantEditor({ m }: { m: MasterCv }) {
       <div class="card no-print">
         <h2>Prüfung</h2>
         <label>Anzeige (aus Bewerbungen wählen oder Text einfügen)
-          <select onChange={(e) => setJobText(jobs.find((j) => j.id === val(e))?.description ?? '')}><option value="">–</option>{jobs.filter((j) => j.description).map((j) => <option value={j.id}>{j.company}: {j.title}</option>)}</select>
+          <select value={pick} onChange={(e) => (setPick(val(e)), setJobText(jobs.find((j) => j.id === val(e))?.description ?? ''))}><option value="">–</option>{jobs.filter((j) => j.description).map((j) => <option value={j.id}>{j.company}: {j.title}</option>)}</select>
         </label>
         <textarea rows={3} placeholder="Anzeigentext einfügen…" value={jobText} onInput={(e) => setJobText(val(e))} />
         <ul>{res.findings.map((f) => <li class={f.severity === 'warn' ? 'error' : 'muted'}>{f.severity === 'ok' ? '✓' : f.severity === 'warn' ? '⚠' : 'ℹ'} {f.text}</li>)}</ul>
@@ -353,7 +448,7 @@ export function Cv() {
         <a href="#/analyse" class="btnlink">📊 Analyse Anzeigen ↔ Lebenslauf</a>
       </div>
       {tab === 'master' && <MasterEditor m={m} update={update} replace={replace} />}
-      {tab === 'variant' && <VariantEditor m={m} />}
+      {tab === 'variant' && <VariantEditor m={m} jobId={routeParams().job} />}
       {tab === 'letter' && <Letters m={m} />}
       {tab === 'mappe' && <Mappe m={m} />}
     </section>

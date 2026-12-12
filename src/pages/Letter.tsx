@@ -38,6 +38,10 @@ export function Letters({ m }: { m: MasterCv }) {
     list<LetterTemplate>('letter-template').then((d) => d[0] && setTpl({ subject: d[0].subject, body: d[0].body }));
   }, []);
   const cur = letters.find((x) => x.id === sel) ?? letters[0];
+  useEffect(() => {
+    const v = cur?.jobId ? variants.find((x) => x.jobId === cur.jobId) : undefined;
+    if (v) setWithCv(v.id);
+  }, [cur?.id, variants.length]);
   const patch = (p: Partial<Letter>) => cur && save<Letter>('letter', { ...cur, ...p }, cur.id);
   const setField = (k: string, v: string) => cur && patch({ fields: { ...cur.fields, [k]: v } });
 

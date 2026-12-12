@@ -72,6 +72,7 @@ function JobCard({ j }: { j: Job & { id: string } }) {
         {j.appliedAt && <span class="muted">beworben {j.appliedAt}</span>}
         {j.followUpAt && <span class="muted">· nachfassen {j.followUpAt}</span>}
         {j.interviewAt && <span class="muted">· Interview {j.interviewAt.replace('T', ' ')}</span>}
+        <button class="ghost" onClick={() => (location.hash = `#/cv?job=${j.id}`)}>📄 Unterlagen vorbereiten</button>
       </div>
       {open && (
         <div>
