@@ -8,7 +8,7 @@ Plan: PLAN.md
 ## Ziel und Fertig-Kriterium
 Ich finde passende Jobs und bewerbe mich darauf.
 **Fertig, wenn:** Der Radar zeigt in einer normalen Woche mindestens 5 Treffer, die ich in der Inbox
-als *Merken* oder *Bewerben* markiere, und aus mindestens 1 davon lege ich im Tracker eine Bewerbung an.
+als *Merken* oder *Bewerben* markiere, und aus mindestens 1 davon schicke ich eine Bewerbung ab (Status *Versendet* im Tracker).
 
 ## Befehle
 - `npm test` (Vitest), `npm run typecheck`, `npm run build`
@@ -23,6 +23,12 @@ als *Merken* oder *Bewerben* markiere, und aus mindestens 1 davon lege ich im Tr
 - Ein Push auf `main` deployt sofort auf GitHub Pages.
 - Der Radar checkt bei jedem Lauf `main` aus: Änderungen an `src/radar/` wirken ab dem nächsten Lauf.
 
+## Rollen
+- **Bewerbungsstrategie**: Ziel und Ablauf der Bewerbungen; achtet darauf, dass Funktionen zu abgeschickten Bewerbungen und Gesprächen führen.
+- **Radar und Trefferqualität**: Quellen, Filter, Score; achtet darauf, dass passende Jobs ankommen und keine guten herausfallen.
+- **Bedienung**: Oberfläche, vor allem am PC; achtet auf wenige Schritte beim Durchsehen und Erfassen.
+- **Technik und Datenschutz**: Sync, Verschlüsselung, GitHub Actions, Tests; achtet auf Zuverlässigkeit, Backups und keine persönlichen Daten im öffentlichen Repo.
+
 ## Bewusst akzeptierte Risiken
 - **Git-Historie:** Ältere Commits enthalten noch Gehaltsgrenze und Zielfirmen. Wird nicht
   umgeschrieben (entschieden am 2026-12-03).
@@ -36,3 +42,4 @@ als *Merken* oder *Bewerben* markiere, und aus mindestens 1 davon lege ich im Tr
 - [ ] **Radar-Profil**: Seniorität, konkrete Muss-Skills, Branchenpräferenz und Firmen-Blacklist festlegen (JOBRADAR.md §9). Aufgeschoben am 2026-12-02
 - [ ] **Seitenzugriff**: Zugriffsschutz vor der Seite (z. B. Cloudflare Access) oder nicht; laut PLAN.md „vermutlich unnötig“. Aufgeschoben am 2026-12-01
 - [ ] **Lebenslauf: Zahlen und Bestätigungen**: Fragen a–n zur aktuellen Station beantworten (stehen im privaten Entwurf `exports/lebenslauf-entwurf.md`, nicht im Repo). Aufgeschoben am 2026-12-03
+- [ ] **Radar-Gegenprobe**: 2–3 Links zu guten Jobs schicken, die der Radar nicht gezeigt hat, um die Filter zu prüfen. Aufgeschoben am 2026-12-23
