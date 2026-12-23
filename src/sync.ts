@@ -26,6 +26,14 @@ const url = (c: SyncConfig) =>
 const toB64 = (s: string) => b64(new TextEncoder().encode(s));
 const fromB64 = (s: string) => new TextDecoder().decode(unb64(s.replace(/\n/g, '')));
 
+/** Text aus einer Contents-Antwort. Über 1 MB liefert GitHub den Inhalt dort leer (encoding „none“), dann über die Blob-API. */
+async function contentText(c: SyncConfig, j: { content: string; encoding: string; sha: string }): Promise<string> {
+  if (j.encoding !== 'none') return fromB64(j.content);
+  const r = await fetch(`${API}/repos/${c.owner}/${c.repo}/git/blobs/${j.sha}`, { headers: headers(c) });
+  if (!r.ok) throw new Error(`GitHub ${r.status} beim Lesen einer großen Datei`);
+  return fromB64((await r.json()).content);
+}
+
 /** Spike: Erreichbarkeit/CORS/Token/Berechtigung testen. */
 export async function testConnection(c: SyncConfig): Promise<string> {
   const r = await fetch(`${API}/repos/${c.owner}/${c.repo}`, { headers: headers(c) });
@@ -41,7 +49,7 @@ async function fetchRemote(c: SyncConfig): Promise<{ bundle: Bundle; sha: string
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
   const j = await r.json();
-  return { bundle: JSON.parse(fromB64(j.content)) as Bundle, sha: j.sha as string };
+  return { bundle: JSON.parse(await contentText(c, j)) as Bundle, sha: j.sha as string };
 }
 
 /** Zieht Remote-Änderungen, mergt (LWW pro Datensatz) und schreibt das Ergebnis zurück. */
@@ -80,7 +88,7 @@ export async function getFile(c: SyncConfig, path: string): Promise<{ text: stri
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`GitHub ${r.status} beim Lesen von ${path}`);
   const j = await r.json();
-  return { text: fromB64(j.content), sha: j.sha as string };
+  return { text: await contentText(c, j), sha: j.sha as string };
 }
 
 export async function putFile(c: SyncConfig, path: string, text: string, sha?: string): Promise<void> {
