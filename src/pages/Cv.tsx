@@ -15,6 +15,7 @@ import { deleteFile, getFile, loadConfig } from '../sync';
 import type { Job } from './Jobs';
 import { AskClaude } from './AskClaude';
 import { Letters, Mappe } from './Letter';
+import { MarkSent } from './MarkSent';
 import { MasterWizard } from './MasterWizard';
 import type { LetterTemplate } from '../cv/letter';
 
@@ -547,6 +548,7 @@ function VariantEditor({ m, update, jobId }: { m: MasterCv; update: Upd; jobId?:
         <ScreenCheck key={`${pick}|${cur.id}`} m={m} v={cur} job={jobs.find((j) => j.id === pick)} jobText={jobText} keywordPct={res.present.length + res.missing.length ? Math.round((100 * res.present.length) / (res.present.length + res.missing.length)) : undefined} />
         {res.present.length > 0 && <p><b>Passt:</b> {res.present.join(', ')}</p>}
         <div class="row"><button onClick={print}>Als PDF drucken/speichern</button></div>
+        {job && <MarkSent job={job} />}
         <p class="muted">Im Druckdialog „Als PDF speichern“ wählen, A4, Ränder Standard, Kopf-/Fußzeilen aus. Das PDF enthält echten Text (ATS-tauglich).</p>
       </div>
 
@@ -571,7 +573,7 @@ export function Cv() {
       </div>
       {tab === 'master' && <MasterEditor m={m} update={update} replace={replace} />}
       {tab === 'variant' && <VariantEditor m={m} update={update} jobId={routeParams().job} />}
-      {tab === 'letter' && <Letters m={m} />}
+      {tab === 'letter' && <Letters m={m} jobId={routeParams().job} />}
       {tab === 'mappe' && <Mappe m={m} />}
     </section>
   );

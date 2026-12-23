@@ -5,6 +5,7 @@ import { useDocs } from '../hooks';
 import { list, remove, save } from '../store';
 import type { Job } from './Jobs';
 import { Sheet } from './Cv';
+import { MarkSent } from './MarkSent';
 
 const val = (e: Event) => (e.target as HTMLInputElement).value;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -25,7 +26,7 @@ export function LetterSheet({ m, l }: { m: MasterCv; l: Letter }) {
   );
 }
 
-export function Letters({ m }: { m: MasterCv }) {
+export function Letters({ m, jobId }: { m: MasterCv; jobId?: string }) {
   const letters = useDocs<Letter>('letter');
   const jobs = useDocs<Job>('job');
   const variants = useDocs<CvVariant>('cv-variant');
@@ -37,7 +38,9 @@ export function Letters({ m }: { m: MasterCv }) {
   useEffect(() => {
     list<LetterTemplate>('letter-template').then((d) => d[0] && setTpl({ subject: d[0].subject, body: d[0].body }));
   }, []);
-  const cur = letters.find((x) => x.id === sel) ?? letters[0];
+  const cur = letters.find((x) => x.id === sel) ?? (jobId ? letters.find((x) => x.jobId === jobId) : letters[0]);
+  const forJob = jobs.find((j) => j.id === jobId);
+  const curJob = jobs.find((j) => j.id === cur?.jobId);
   useEffect(() => {
     const v = cur?.jobId ? variants.find((x) => x.jobId === cur.jobId) : undefined;
     if (v) setWithCv(v.id);
@@ -77,7 +80,7 @@ export function Letters({ m }: { m: MasterCv }) {
             {jobs.map((j) => <option value={j.id}>{j.company}: {j.title}</option>)}
           </select>
           {letters.length > 0 && (
-            <select value={cur?.id} onChange={(e) => setSel(val(e))}>{letters.map((l) => <option value={l.id}>{l.company || '(ohne Firma)'} – {l.role}</option>)}</select>
+            <select value={cur?.id ?? ''} onChange={(e) => setSel(val(e))}>{!cur && <option value="">Vorhandenes öffnen …</option>}{letters.map((l) => <option value={l.id}>{l.company || '(ohne Firma)'} – {l.role}</option>)}</select>
           )}
           {cur && <button class="ghost" onClick={() => confirm('Anschreiben löschen?') && remove(cur.id)}>Löschen</button>}
           <button class="ghost" onClick={() => setEditTpl(!editTpl)}>{editTpl ? 'Vorlage schließen' : 'Vorlage bearbeiten'}</button>
@@ -94,7 +97,7 @@ export function Letters({ m }: { m: MasterCv }) {
         </div>
       )}
 
-      {!cur && !editTpl && <p class="muted">Noch kein Anschreiben. Oben eine Stelle aus „Bewerbungen“ wählen.</p>}
+      {!cur && !editTpl && (forJob ? <button onClick={() => void create(forJob.id)}>+ Anschreiben für {forJob.company} anlegen</button> : <p class="muted">Noch kein Anschreiben. Oben eine Stelle aus „Bewerbungen“ wählen.</p>)}
       {cur && (
         <>
           <div class="card no-print">
@@ -122,6 +125,7 @@ export function Letters({ m }: { m: MasterCv }) {
             <ul>{findings.map((f) => <li class={f.severity === 'warn' ? 'error' : 'muted'}>{f.severity === 'ok' ? '✓' : f.severity === 'warn' ? '⚠' : 'ℹ'} {f.text}</li>)}</ul>
             <label>Lebenslauf mitdrucken (als eine Datei)<select value={withCv} onChange={(e) => setWithCv(val(e))}><option value="">– nur Anschreiben –</option>{variants.map((v) => <option value={v.id}>{v.name}</option>)}</select></label>
             <button onClick={print}>Als PDF drucken/speichern</button>
+            {curJob && <MarkSent job={curJob} />}
             <p class="muted">Danach unter „Mappe“ mit Zeugnissen zu einer Datei zusammenführen.</p>
           </div>
 
