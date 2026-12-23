@@ -153,7 +153,7 @@ Alles unter „Fehlt“ ist **Kann**: Das Fertig-Kriterium in `CLAUDE.md` brauch
 - [x] D3: Sync liest Dateien über 1 MB, mit Tests; Anzeigentext wird nur noch beim Merken gespeichert
 - [x] D5: Semikolon im Kalender-Export, wirkungsloser E-Mail-Schalter, Kommentar in `CV-GUIDE.md`, Angaben in `JOBRADAR.md`
 - [x] D4: dieser Plan auf dem aktuellen Stand
-- [ ] Veröffentlichen (Push am 2026-12-23 erledigt) und in der App prüfen
+- [x] Veröffentlichen und in der App prüfen (2026-12-23)
 
 **Vom Treffer bis „Versendet“** (freigegeben am 2026-12-23; fertig, wenn ein Treffer von der Inbox bis „Versendet“ kommt, ohne die Seite „Bewerbungen“ zu öffnen, und die Wochenkarte ihn mitzählt)
 
@@ -161,8 +161,8 @@ Alles unter „Fehlt“ ist **Kann**: Das Fertig-Kriterium in `CLAUDE.md` brauch
 - [x] „Bewerben“ öffnet die Unterlagen; dort „als versendet markieren“
 - [x] Inbox: Filter und KI-Empfehlung „überspringen“ eingeklappt, Gründe fürs Verwerfen zum Anklicken
 - [x] Radar startet beim Öffnen der Inbox, wenn der Stand älter als 3 Stunden ist
-- [ ] Radar-Einstellungen im privaten Repo anpassen
-- [ ] Veröffentlichen (Push) und in der App prüfen
+- [x] Radar-Einstellungen im privaten Repo anpassen
+- [x] Veröffentlichen und in der App prüfen (2026-12-23)
 - Kann, später: Tastaturkürzel in der Inbox, Auswertung der Verwerfen-Gründe
 
 ## 7. Risiken & Gegenmaßnahmen
