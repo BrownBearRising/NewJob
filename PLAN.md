@@ -153,7 +153,17 @@ Alles unter „Fehlt“ ist **Kann**: Das Fertig-Kriterium in `CLAUDE.md` brauch
 - [x] D3: Sync liest Dateien über 1 MB, mit Tests; Anzeigentext wird nur noch beim Merken gespeichert
 - [x] D5: Semikolon im Kalender-Export, wirkungsloser E-Mail-Schalter, Kommentar in `CV-GUIDE.md`, Angaben in `JOBRADAR.md`
 - [x] D4: dieser Plan auf dem aktuellen Stand
+- [ ] Veröffentlichen (Push am 2026-12-23 erledigt) und in der App prüfen
+
+**Vom Treffer bis „Versendet“** (freigegeben am 2026-12-23; fertig, wenn ein Treffer von der Inbox bis „Versendet“ kommt, ohne die Seite „Bewerbungen“ zu öffnen, und die Wochenkarte ihn mitzählt)
+
+- [x] Wochenkarte zählt Abgeschicktes und listet Angelegtes, das noch nicht abgeschickt ist
+- [x] „Bewerben“ öffnet die Unterlagen; dort „als versendet markieren“
+- [x] Inbox: Filter und KI-Empfehlung „überspringen“ eingeklappt, Gründe fürs Verwerfen zum Anklicken
+- [x] Radar startet beim Öffnen der Inbox, wenn der Stand älter als 3 Stunden ist
+- [ ] Radar-Einstellungen im privaten Repo anpassen
 - [ ] Veröffentlichen (Push) und in der App prüfen
+- Kann, später: Tastaturkürzel in der Inbox, Auswertung der Verwerfen-Gründe
 
 ## 7. Risiken & Gegenmaßnahmen
 
@@ -178,3 +188,5 @@ Die Fragen aus Phase 0 sind beantwortet (s. Abschnitt 0). Neue offene Entscheidu
 - **2026-12-23:** Der Wochenstand zählt nach der letzten Änderung eines Treffers: letzte Woche gemerkt und diese Woche beworben zählt für diese Woche.
 - **2026-12-23:** Schreiben und Lesen über 1 MB mit einer 2-MB-Datei gegen GitHub geprüft (temporärer Branch im Daten-Repo, danach gelöscht).
 - **2026-12-23:** Die Optionen `seniority`, `adzuna`, `inApp` und `ats` in der Radar-Konfiguration haben keine Wirkung und bleiben vorerst stehen.
+- **2026-12-23:** Das Fertig-Kriterium zählt abgeschickte statt angelegter Bewerbungen. Als Radar-Treffer gilt eine Bewerbung mit gespeicherter Quelle.
+- **2026-12-23:** Eine Backup-Erinnerung wird nicht gebaut: Ein Backup hilft nicht gegen eine vergessene Passphrase.
