@@ -253,8 +253,8 @@ export async function fetchSitemap(
   return out;
 }
 
-/** Suchbegriffe/Schlüsselwörter aus den Zielrollen ableiten (kurz halten). */
-export function termsFromRoles(roles: { title: string; synonyms: string[] }[], max = 8): string[] {
-  return [...new Set(roles.flatMap((r) => [r.title, ...r.synonyms.slice(0, 1)]))].slice(0, max);
+/** Suchbegriffe für Firmenportale: Titel und erstes Synonym jeder Zielrolle (deutsche Titel allein finden dort oft nichts). */
+export function termsFromRoles(roles: { title: string; synonyms: string[] }[]): string[] {
+  return [...new Set(roles.flatMap((r) => [r.title, ...r.synonyms.slice(0, 1)]))];
 }
-export const URL_KEYWORDS = ['test', 'valid', 'verif', 'integrat', 'projekt', 'project', 'program', 'qualit', 'hil', 'system'];
+export const URL_KEYWORDS = ['test', 'valid', 'verif', 'integrat', 'projekt', 'project', 'program', 'qualit', 'hil', 'system', 'requirement', 'anforder'];

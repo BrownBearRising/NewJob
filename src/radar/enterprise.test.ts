@@ -1,6 +1,7 @@
 // Synthetische Fixtures nach dokumentierter/üblicher Struktur (keine Live-Antworten).
-import { describe, expect, it } from 'vitest';
-import { fetchSitemap, fetchSmartRecruiters, fetchWorkday, parseJobPosting, sitemapUrls, urlMatches, workdayPostedOn } from './adapters/enterprise';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fetchSitemap, fetchSmartRecruiters, fetchWorkday, parseJobPosting, sitemapUrls, termsFromRoles, URL_KEYWORDS, urlMatches, workdayPostedOn } from './adapters/enterprise';
+import { fetchWatchlist } from './companies';
 
 const ok = (body: unknown, text?: string) => ({ ok: true, status: 200, json: async () => body, text: async () => text ?? JSON.stringify(body) }) as Response;
 
@@ -73,5 +74,37 @@ describe('Karriereseite ohne JSON-LD (SuccessFactors-Stil)', () => {
     expect(parseCareerPage(html)).toMatchObject({ title: 'Testmanager (m/w/d)', location: 'München, DE, 80331', datePosted: '2026-11-14T02:00:00.000Z' });
     expect(parseCareerPage(html)!.description).toContain('HiL-Tests');
     expect(parseCareerPage('<html><meta property="og:title" content="Pressemitteilung"></html>')).toBeUndefined();
+  });
+});
+
+describe('Suchbegriffe für Firmenportale', () => {
+  afterEach(() => vi.useRealTimers());
+  const roles = Array.from({ length: 9 }, (_, i) => ({ title: `Rolle ${i + 1}`, synonyms: [`Role ${i + 1}`, `Weitere ${i + 1}`] }));
+
+  it('enthält Titel und erstes Synonym jeder Rolle, auch der letzten', () => {
+    const terms = termsFromRoles(roles);
+    expect(terms).toHaveLength(18);
+    expect(terms).toContain('Rolle 9');
+    expect(terms).toContain('Role 9');
+  });
+  it('fragt Workday wegen der Ratenbegrenzung höchstens 8-mal, SmartRecruiters mit allen Begriffen', async () => {
+    vi.useFakeTimers();
+    const calls = { workday: 0, smartrecruiters: 0 };
+    const f = (async (u: string) => {
+      calls[u.includes('smartrecruiters') ? 'smartrecruiters' : 'workday']++;
+      return ok({ jobPostings: [], content: [] });
+    }) as never;
+    const run = fetchWatchlist(f, [
+      { name: 'ACME', feed: { type: 'workday', host: 'acme.wd3.myworkdayjobs.com', tenant: 'acme', site: 'External' } },
+      { name: 'Muster', feed: { type: 'smartrecruiters', id: 'Muster' } },
+    ], {}, { terms: termsFromRoles(roles) });
+    await vi.runAllTimersAsync();
+    expect((await run).errors).toEqual([]);
+    expect(calls).toEqual({ workday: 8, smartrecruiters: 18 });
+  });
+  it('lädt auch Anzeigen für Anforderungsmanagement von Karriereseiten', () => {
+    expect(urlMatches('https://a/job/M%C3%BCnchen-Requirements-Engineer-%28mwd%29/1', URL_KEYWORDS)).toBe(true);
+    expect(urlMatches('https://a/job/Anforderungsmanager-mwd/2', URL_KEYWORDS)).toBe(true);
+    expect(urlMatches('https://a/job/Koch-Kantine/3', URL_KEYWORDS)).toBe(false);
   });
 });

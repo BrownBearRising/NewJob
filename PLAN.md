@@ -190,3 +190,4 @@ Die Fragen aus Phase 0 sind beantwortet (s. Abschnitt 0). Neue offene Entscheidu
 - **2026-12-23:** Die Optionen `seniority`, `adzuna`, `inApp` und `ats` in der Radar-Konfiguration haben keine Wirkung und bleiben vorerst stehen.
 - **2026-12-23:** Das Fertig-Kriterium zählt abgeschickte statt angelegter Bewerbungen. Als Radar-Treffer gilt eine Bewerbung mit gespeicherter Quelle.
 - **2026-12-23:** Eine Backup-Erinnerung wird nicht gebaut: Ein Backup hilft nicht gegen eine vergessene Passphrase.
+- **2026-12-23:** Firmenportale werden mit Titel und erstem Synonym jeder Zielrolle durchsucht (vorher nur die ersten vier Rollen). Workday-Portale bleiben bei 8 Begriffen: Sie antworten in fast jedem Lauf mit HTTP 429 und liefern deshalb kaum Stellen (offen).

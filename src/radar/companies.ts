@@ -41,6 +41,8 @@ export interface WatchCaches {
   sitemap: Record<string, Job | null>; // geladene Karriereseiten-Anzeigen
 }
 
+const WORKDAY_MAX_TERMS = 8; // Workday sperrt schnell (HTTP 429)
+
 export async function fetchWatchlist(
   fetcher: Fetcher,
   watch: WatchCompany[],
@@ -57,7 +59,7 @@ export async function fetchWatchlist(
       if (w.feed) {
         const f = w.feed;
         const got =
-          f.type === 'workday' ? await fetchWorkday(fetcher, f, w.name, terms, { textCache: caches.text })
+          f.type === 'workday' ? await fetchWorkday(fetcher, f, w.name, terms.slice(0, WORKDAY_MAX_TERMS), { textCache: caches.text })
           : f.type === 'smartrecruiters' ? await fetchSmartRecruiters(fetcher, f, w.name, terms, { textCache: caches.text })
           : await fetchSitemap(fetcher, f, w.name, URL_KEYWORDS, caches.sitemap);
         jobs.push(...got);
