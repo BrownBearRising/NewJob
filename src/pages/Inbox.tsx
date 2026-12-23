@@ -5,14 +5,9 @@ import { CATEGORIES, CATEGORY_LABEL, DEFAULT_PREFS, type Category } from '../rad
 import type { Inbox as InboxData, Job as RJob } from '../radar/types';
 import { save } from '../store';
 import { loadConfig, triggerRadar } from '../sync';
+import { goneMarked, isFresh, toTriage, type Hit, type Triage } from '../triage';
 import type { Job } from './Jobs';
 
-export interface Triage {
-  jobId: string;
-  state: 'merken' | 'verworfen' | 'beworben';
-  reason?: string;
-  job?: Pick<RJob, 'title' | 'company' | 'url' | 'location' | 'description'>;
-}
 const REASONS = ['Falsche Branche', 'Zu senior/junior', 'Ort', 'Firma passt nicht', 'Aufgaben passen nicht', 'Gehalt', 'Sonstiges'];
 const age = (iso: string) => {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 86400_000);
@@ -75,14 +70,13 @@ export function Inbox() {
     }
   };
 
-  const mark = (j: RJob, state: Triage['state'], reason?: string) =>
-    save<Triage>('triage', { jobId: j.id, state, reason, job: { title: j.title, company: j.company, url: j.url, location: j.location, description: j.description } }, 'triage-' + j.id);
+  const mark = (j: Hit, state: Triage['state'], reason?: string) => save<Triage>('triage', toTriage(j, state, reason), 'triage-' + j.id);
 
-  const apply = async (j: RJob) => {
+  const apply = async (j: Hit) => {
     await save<Job>('job', { title: j.title, company: j.company, url: j.url, location: j.location, status: 'Vorbereitung', description: j.description, source: j.source, score: j.score, ai: j.ai });
     await mark(j, 'beworben');
   };
-  const discard = (j: RJob) => {
+  const discard = (j: Hit) => {
     const r = prompt(`Warum nicht? (${REASONS.join(' / ')})`, REASONS[0]);
     if (r !== null) void mark(j, 'verworfen', r);
   };
@@ -94,8 +88,9 @@ export function Inbox() {
     if (filter === 'gemerkt') return t === 'merken';
     if (filter === 'verworfen') return t === 'verworfen';
     if (t === 'verworfen' || t === 'beworben') return false;
-    return filter === 'alle' || j.isNew || t === 'merken';
+    return filter === 'alle' || isFresh(j.firstSeen, byId.get(j.id));
   });
+  const gone = filter === 'gemerkt' && data ? goneMarked(triage, data.jobs) : [];
 
   return (
     <section>
@@ -145,7 +140,7 @@ export function Inbox() {
                   </div>
                   <div class="muted">
                     {j.company} · {j.location || 'Ort ?'} · {age(j.publishedAt)} · {j.source}
-                    {j.isNew && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
+                    {isFresh(j.firstSeen, t) && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
                   </div>
                   {j.companyType && (
                     <div class="row">
@@ -173,7 +168,18 @@ export function Inbox() {
                 </li>
               );
             })}
-            {!shown.length && <li class="muted">Keine Treffer in dieser Ansicht.</li>}
+            {gone.map((j) => (
+              <li class="card col">
+                <b><a href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a></b>
+                <div class="muted">{j.company} · {j.location || 'Ort ?'} · ⭐ gemerkt · nicht mehr in der Radar-Inbox</div>
+                {j.description && <details><summary class="muted">Gesicherter Anzeigentext</summary><p style="white-space:pre-wrap">{j.description}</p></details>}
+                <div class="row">
+                  <button onClick={() => apply(j)}>Bewerben</button>
+                  <button class="ghost" onClick={() => discard(j)}>✕ Verwerfen</button>
+                </div>
+              </li>
+            ))}
+            {!shown.length && !gone.length && <li class="muted">Keine Treffer in dieser Ansicht.</li>}
           </ul>
         </>
       )}
