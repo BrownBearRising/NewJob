@@ -95,7 +95,9 @@ radar/probe-candidates.json  # Firmenportale für die Probe (src/radar/probe.ts)
 - Filter: Quelle, Score, Remote, „nur Watchlist“.
 - „neu“ zeigt alle Treffer, die in den letzten 7 Tagen erstmals gefunden und noch nicht bearbeitet wurden. „gemerkt“ zeigt auch Treffer, deren Anzeige nicht mehr in der Inbox steht.
 - Die Übersicht zählt ab Montag, wie viele Treffer auf *Merken* oder *Bewerben* gesetzt und wie viele Bewerbungen daraus abgeschickt wurden (Wochenziel aus `CLAUDE.md`), und listet Angelegtes, das noch nicht abgeschickt ist.
-- „Bewerben“ legt den Job im Tracker an (Volltext gesichert) und startet später Gap-Analyse/CV-Variante (Phase 4).
+- „Bewerben“ legt den Job im Tracker an (Volltext gesichert) und öffnet direkt die Unterlagen dieser Stelle. Dort lässt sich die Anzeige öffnen und die Bewerbung als versendet markieren.
+- Treffer mit der KI-Empfehlung „überspringen“ stehen eingeklappt am Ende von „neu“ und „alle“.
+- Ist der Stand beim Öffnen älter als 3 Stunden, startet die App den Radar selbst (höchstens alle 3 Stunden je Gerät).
 - Radar-Einstellungen (Rollen, Orte, Blacklist, Watchlist, Gewichte) schreiben `radar/config.json`.
 
 ## 7. Datenschutz & Recht

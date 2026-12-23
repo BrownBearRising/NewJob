@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { getMeta, setMeta } from '../db';
 import { useDocs } from '../hooks';
-import { loadInbox, loadRadarConfig, saveRadarConfig } from '../radar/client';
+import { autoStartDue, loadInbox, loadRadarConfig, saveRadarConfig } from '../radar/client';
 import { CATEGORIES, CATEGORY_LABEL, DEFAULT_PREFS, type Category } from '../radar/companyType';
 import type { Inbox as InboxData, Job as RJob } from '../radar/types';
 import { save } from '../store';
@@ -20,6 +21,7 @@ export function Inbox() {
   const [filter, setFilter] = useState<'neu' | 'alle' | 'gemerkt' | 'verworfen'>('neu');
   const [minScore, setMinScore] = useState(0);
   const [cats, setCats] = useState<Set<Category>>(new Set(CATEGORIES));
+  const [asking, setAsking] = useState(''); // Treffer, für den gerade der Grund fürs Verwerfen gewählt wird
   const BIG: Category[] = ['oem', 'konzern', 'zulieferer'];
   const onlyBig = cats.size === BIG.length && BIG.every((c) => cats.has(c));
   const toggleCat = (c: Category) => {
@@ -53,6 +55,11 @@ export function Inbox() {
       const d = await loadInbox(c);
       setData(d);
       setMsg(d ? '' : 'Noch keine Inbox – Radar im Daten-Repo einrichten und „Jetzt prüfen“ drücken.');
+      if (d && autoStartDue(d.generatedAt, (await getMeta<number>('radarAutoStart')) ?? 0)) {
+        await setMeta('radarAutoStart', Date.now());
+        await triggerRadar(c);
+        setMsg('Der Stand ist älter als 3 Stunden, deshalb läuft der Radar jetzt. In etwa 5 Minuten „Neu laden“.');
+      }
     } catch (e) {
       setMsg('Fehler: ' + (e as Error).message);
     }
@@ -64,7 +71,7 @@ export function Inbox() {
       const c = await loadConfig();
       if (!c) return setMsg('Sync nicht eingerichtet.');
       await triggerRadar(c);
-      setMsg('Radar gestartet – in ca. 1–2 Minuten „Neu laden“.');
+      setMsg('Radar gestartet – in etwa 5 Minuten „Neu laden“.');
     } catch (e) {
       setMsg('Fehler: ' + (e as Error).message);
     }
@@ -77,10 +84,20 @@ export function Inbox() {
     await mark(j, 'beworben');
     location.hash = `#/cv?job=${id}`; // weiter zu den Unterlagen dieser Stelle
   };
-  const discard = (j: Hit) => {
-    const r = prompt(`Warum nicht? (${REASONS.join(' / ')})`, REASONS[0]);
-    if (r !== null) void mark(j, 'verworfen', r);
-  };
+  const actions = (j: Hit, canMark: boolean) =>
+    asking === j.id ? (
+      <div class="row">
+        <span class="muted">Warum nicht?</span>
+        {REASONS.map((r) => <button class="ghost" onClick={() => (setAsking(''), void mark(j, 'verworfen', r))}>{r}</button>)}
+        <button class="ghost" onClick={() => setAsking('')}>Abbrechen</button>
+      </div>
+    ) : (
+      <div class="row">
+        <button onClick={() => apply(j)}>Bewerben</button>
+        {canMark && <button class="ghost" onClick={() => mark(j, 'merken')}>⭐ Merken</button>}
+        <button class="ghost" onClick={() => setAsking(j.id)}>✕ Verwerfen</button>
+      </div>
+    );
 
   const shown = (data?.jobs ?? []).filter((j) => {
     const t = byId.get(j.id)?.state;
@@ -92,6 +109,43 @@ export function Inbox() {
     return filter === 'alle' || isFresh(j.firstSeen, byId.get(j.id));
   });
   const gone = filter === 'gemerkt' && data ? goneMarked(triage, data.jobs) : [];
+  const isSkip = (j: RJob) => (filter === 'neu' || filter === 'alle') && !byId.has(j.id) && j.ai?.recommendation === 'überspringen';
+  const skip = shown.filter(isSkip);
+
+  const card = (j: RJob) => {
+    const t = byId.get(j.id);
+    return (
+      <li class="card col">
+        <div class="row between">
+          <b><a href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a></b>
+          <span class={'badge ' + ((j.combined ?? j.score ?? 0) >= 70 ? 'hi' : '')}>{j.combined ?? j.score}</span>
+        </div>
+        <div class="muted">
+          {j.company} · {j.location || 'Ort ?'} · {age(j.publishedAt)} · {j.source}
+          {isFresh(j.firstSeen, t) && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
+        </div>
+        {j.companyType && (
+          <div class="row">
+            <span class={'chip cat-' + j.companyType} title={j.companyTypeWhy}>{CATEGORY_LABEL[j.companyType as Category] ?? j.companyType}</span>
+            <select class="mini" value={j.companyType} title="Firmentyp korrigieren" onChange={(e) => reclassify(j, (e.target as HTMLSelectElement).value as Category)}>
+              {CATEGORIES.map((c) => <option value={c}>{CATEGORY_LABEL[c]}</option>)}
+            </select>
+          </div>
+        )}
+        {j.flags?.length ? <div class="row">{j.flags.map((f) => <span class="chip">⚠ {f}</span>)}</div> : null}
+        {j.ai && (
+          <div class="ai">
+            <b>KI {j.ai.fit}</b> · {j.ai.recommendation} – {j.ai.summary}
+            {j.ai.missing.length > 0 && <div class="muted">Fehlt: {j.ai.missing.join(', ')}</div>}
+            {j.ai.flags.length > 0 && <div class="error">⚠ {j.ai.flags.join(' · ')}</div>}
+          </div>
+        )}
+        <details><summary class="muted">Warum dieser Score?</summary><ul>{j.reasons?.map((r) => <li>{r}</li>)}</ul></details>
+        {t?.reason && <div class="muted">Verworfen: {t.reason}</div>}
+        {actions(j, true)}
+      </li>
+    );
+  };
 
   return (
     <section>
@@ -122,64 +176,31 @@ export function Inbox() {
             {(['neu', 'alle', 'gemerkt', 'verworfen'] as const).map((f) => (
               <button class={filter === f ? '' : 'ghost'} onClick={() => setFilter(f)}>{f}</button>
             ))}
-            <label class="inline">Min. Score <input type="number" min="0" max="100" value={minScore} onInput={(e) => setMinScore(+(e.target as HTMLInputElement).value)} style="width:70px" /></label>
           </div>
-          <div class="row" style="margin-bottom:12px">
-            <button class={onlyBig ? '' : 'ghost'} onClick={() => setCats(new Set(onlyBig ? CATEGORIES : BIG))}>🏢 nur OEM, Konzerne, Zulieferer</button>
-            {CATEGORIES.map((c) => (
-              <label class={'inline chip cat-' + c}><input type="checkbox" checked={cats.has(c)} onChange={() => toggleCat(c)} /> {CATEGORY_LABEL[c]} ({(data.jobs ?? []).filter((j) => j.companyType === c).length})</label>
-            ))}
-          </div>
+          <details style="margin-bottom:12px"><summary class="muted">Filter{(minScore > 0 || cats.size < CATEGORIES.length) && ' (aktiv)'}</summary>
+            <div class="row">
+              <label class="inline">Min. Score <input type="number" min="0" max="100" value={minScore} onInput={(e) => setMinScore(+(e.target as HTMLInputElement).value)} style="width:70px" /></label>
+              <button class={onlyBig ? '' : 'ghost'} onClick={() => setCats(new Set(onlyBig ? CATEGORIES : BIG))}>🏢 nur OEM, Konzerne, Zulieferer</button>
+              {CATEGORIES.map((c) => (
+                <label class={'inline chip cat-' + c}><input type="checkbox" checked={cats.has(c)} onChange={() => toggleCat(c)} /> {CATEGORY_LABEL[c]} ({(data.jobs ?? []).filter((j) => j.companyType === c).length})</label>
+              ))}
+            </div>
+          </details>
           <ul class="list">
-            {shown.map((j) => {
-              const t = byId.get(j.id);
-              return (
-                <li class="card col">
-                  <div class="row between">
-                    <b><a href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a></b>
-                    <span class={'badge ' + ((j.combined ?? j.score ?? 0) >= 70 ? 'hi' : '')}>{j.combined ?? j.score}</span>
-                  </div>
-                  <div class="muted">
-                    {j.company} · {j.location || 'Ort ?'} · {age(j.publishedAt)} · {j.source}
-                    {isFresh(j.firstSeen, t) && ' · ✨ neu'}{t?.state === 'merken' && ' · ⭐ gemerkt'}
-                  </div>
-                  {j.companyType && (
-                    <div class="row">
-                      <span class={'chip cat-' + j.companyType} title={j.companyTypeWhy}>{CATEGORY_LABEL[j.companyType as Category] ?? j.companyType}</span>
-                      <select class="mini" value={j.companyType} title="Firmentyp korrigieren" onChange={(e) => reclassify(j, (e.target as HTMLSelectElement).value as Category)}>
-                        {CATEGORIES.map((c) => <option value={c}>{CATEGORY_LABEL[c]}</option>)}
-                      </select>
-                    </div>
-                  )}
-                  {j.flags?.length ? <div class="row">{j.flags.map((f) => <span class="chip">⚠ {f}</span>)}</div> : null}
-                  {j.ai && (
-                    <div class="ai">
-                      <b>KI {j.ai.fit}</b> · {j.ai.recommendation} – {j.ai.summary}
-                      {j.ai.missing.length > 0 && <div class="muted">Fehlt: {j.ai.missing.join(', ')}</div>}
-                      {j.ai.flags.length > 0 && <div class="error">⚠ {j.ai.flags.join(' · ')}</div>}
-                    </div>
-                  )}
-                  <details><summary class="muted">Warum dieser Score?</summary><ul>{j.reasons?.map((r) => <li>{r}</li>)}</ul></details>
-                  {t?.reason && <div class="muted">Verworfen: {t.reason}</div>}
-                  <div class="row">
-                    <button onClick={() => apply(j)}>Bewerben</button>
-                    <button class="ghost" onClick={() => mark(j, 'merken')}>⭐ Merken</button>
-                    <button class="ghost" onClick={() => discard(j)}>✕ Verwerfen</button>
-                  </div>
-                </li>
-              );
-            })}
+            {shown.filter((j) => !isSkip(j)).map(card)}
             {gone.map((j) => (
               <li class="card col">
                 <b><a href={j.url} target="_blank" rel="noopener noreferrer">{j.title}</a></b>
                 <div class="muted">{j.company} · {j.location || 'Ort ?'} · ⭐ gemerkt · nicht mehr in der Radar-Inbox</div>
                 {j.description && <details><summary class="muted">Gesicherter Anzeigentext</summary><p style="white-space:pre-wrap">{j.description}</p></details>}
-                <div class="row">
-                  <button onClick={() => apply(j)}>Bewerben</button>
-                  <button class="ghost" onClick={() => discard(j)}>✕ Verwerfen</button>
-                </div>
+                {actions(j, false)}
               </li>
             ))}
+            {skip.length > 0 && (
+              <li>
+                <details><summary class="muted">Von der KI nicht empfohlen ({skip.length})</summary><ul class="list" style="margin-top:8px">{skip.map(card)}</ul></details>
+              </li>
+            )}
             {!shown.length && !gone.length && <li class="muted">Keine Treffer in dieser Ansicht.</li>}
           </ul>
         </>
