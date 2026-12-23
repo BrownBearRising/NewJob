@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goneMarked, isFresh, toTriage, type Triage } from './triage';
+import { goneMarked, isFresh, toTriage, weekProgress, type Triage } from './triage';
 
 const NOW = Date.parse('2026-12-23T20:00:00Z');
 const job = { id: 'a', title: 'Testmanager', company: 'ACME', url: 'u', location: 'München', description: 'Volltext' };
@@ -26,5 +26,16 @@ describe('goneMarked', () => {
   it('liefert nur gemerkte Treffer, die nicht mehr in der Inbox stehen', () => {
     const t: Triage[] = [toTriage(job, 'merken'), toTriage({ ...job, id: 'b' }, 'merken'), toTriage({ ...job, id: 'c' }, 'verworfen'), { jobId: 'd', state: 'merken' }];
     expect(goneMarked(t, [{ id: 'b' }])).toEqual([job]);
+  });
+});
+
+describe('weekProgress', () => {
+  const at = (state: Triage['state'], ...d: [number, number, number, number]) => ({ ...toTriage(job, state), id: 'x', updatedAt: new Date(...d).getTime() });
+  it('zählt ab Montag 0 Uhr: Merken und Bewerben als markiert, Verwerfen nicht', () => {
+    const t = [at('merken', 2026, 11, 21, 0), at('merken', 2026, 11, 22, 9), at('beworben', 2026, 11, 23, 9), at('verworfen', 2026, 11, 23, 10), at('merken', 2026, 11, 20, 23)];
+    expect(weekProgress(t, new Date(2026, 11, 23, 20))).toEqual({ marked: 3, applied: 1 });
+  });
+  it('Sonntag gehört noch zur laufenden Woche', () => {
+    expect(weekProgress([at('merken', 2026, 11, 21, 8)], new Date(2026, 11, 27, 22))).toEqual({ marked: 1, applied: 0 });
   });
 });

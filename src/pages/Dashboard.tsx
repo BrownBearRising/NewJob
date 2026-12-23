@@ -2,11 +2,13 @@ import { useEffect, useState } from 'preact/hooks';
 import { useDocs } from '../hooks';
 import { list, save } from '../store';
 import { due, followUpMail, markFollowedUp, type Job } from '../tracker';
+import { WEEK_GOAL, weekProgress, type Triage } from '../triage';
 import type { MasterCv } from '../cv/model';
 import { newNote, NOTES_ID, type CvNote } from '../cv/notes';
 
 export function Dashboard() {
   const jobs = useDocs<Job>('job');
+  const week = weekProgress(useDocs<Triage>('triage'));
   const [name, setName] = useState('');
   useEffect(() => {
     list<MasterCv>('cv-master').then((m) => setName(m[0]?.name ?? ''));
@@ -18,6 +20,13 @@ export function Dashboard() {
   return (
     <section>
       <h1>Übersicht</h1>
+      <div class="card">
+        <h2>Diese Woche</h2>
+        <p>
+          <b>{week.marked}</b> von mind. {WEEK_GOAL.marked} markiert{week.marked >= WEEK_GOAL.marked && ' ✓'} · <b>{week.applied}</b> von mind. {WEEK_GOAL.applied} beworben{week.applied >= WEEK_GOAL.applied && ' ✓'}
+        </p>
+        <p class="muted">Radar-Treffer, die du seit Montag in der <a href="#/inbox">Inbox</a> auf „Merken“ oder „Bewerben“ gesetzt hast.</p>
+      </div>
       <div class="card">
         <h2>Heute fällig ({dues.length})</h2>
         {!dues.length && <p class="muted">Nichts fällig. Nachfass-Termine entstehen automatisch, wenn du eine Bewerbung auf „Versendet“ setzt (nach 14 Tagen).</p>}
