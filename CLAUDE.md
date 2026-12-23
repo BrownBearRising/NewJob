@@ -1,7 +1,9 @@
 # NewJob – Bewerbungs-Manager
 
 Local-first Web-App (Preact + TypeScript + Vite + Dexie) auf GitHub Pages, dazu der Job-Radar
-(GitHub Action im privaten Repo `NewJob-data`). Details: README.md, PLAN.md, JOBRADAR.md, CV-GUIDE.md.
+(GitHub Action im privaten Repo `NewJob-data`). Details: README.md, JOBRADAR.md, CV-GUIDE.md.
+
+Plan: PLAN.md
 
 ## Ziel und Fertig-Kriterium
 Ich finde passende Jobs und bewerbe mich darauf.

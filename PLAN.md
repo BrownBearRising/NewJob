@@ -1,6 +1,6 @@
 # Bewerbungs-Manager – Projektplan (v0.3)
 
-> Status: Phase 0 abgeschlossen (Stand 2026-12-03). Offene Entscheidungen stehen in `CLAUDE.md` unter „Offene Entscheidungen“.
+> Status: siehe „Stand der Phasen“ und „Aktuelle Schritte“ in Abschnitt 6 (Stand 2026-12-23). Offene Entscheidungen stehen in `CLAUDE.md` unter „Offene Entscheidungen“.
 > Recherche-Grundlage: siehe `RESEARCH.md`. **Priorität: Job-Radar (frische, passende Jobs) → siehe `JOBRADAR.md`.** Lebenslauf-Bewertung & ATS: siehe `CV-GUIDE.md`.
 
 ## 0. Getroffene Entscheidungen (Stand 2026-12-01)
@@ -131,6 +131,30 @@
 
 Jede Phase endet mit: lauffähiger Stand auf GitHub Pages + kurzer Review mit dir.
 
+### Stand der Phasen (2026-12-23)
+
+Alles unter „Fehlt“ ist **Kann**: Das Fertig-Kriterium in `CLAUDE.md` braucht keinen dieser Punkte.
+
+| Phase | Stand | Fehlt (Kann) |
+|---|---|---|
+| 0 Klärung, 1 Fundament | erledigt | – |
+| 2 Tracker | teilweise | Kanban-Ansicht, Kontakte/Netzwerk |
+| 2b Job-Radar | weitgehend | Änderungsüberwachung von Karriereseiten |
+| 3 Jobfindung | teilweise | Links zu Jobportalen, automatische Felderkennung beim Erfassen |
+| 4 Dokumente | weitgehend | DOCX, mehrere Designs, Schreibschutz nach Versand |
+| 5 KI | erledigt | – |
+| 6 Interview & Analytics | kaum begonnen | alles außer Nachfass-Mail, Interviewtermin und Rücklaufquote |
+| 7 Härtung | teilweise | Offline-Nutzung (PWA), Browser-Tests, Prüfung der Barrierefreiheit |
+
+### Aktuelle Schritte (freigegeben am 2026-12-23)
+
+- [x] D1: Inbox-Ansicht „neu“ zeigt alle unbearbeiteten Treffer der letzten 7 Tage; „gemerkt“ zeigt auch Treffer, deren Anzeige nicht mehr in der Inbox steht
+- [x] D2: Übersicht zeigt den Wochenstand zum Fertig-Kriterium
+- [x] D3: Sync liest Dateien über 1 MB, mit Tests; Anzeigentext wird nur noch beim Merken gespeichert
+- [x] D5: Semikolon im Kalender-Export, wirkungsloser E-Mail-Schalter, Kommentar in `CV-GUIDE.md`, Angaben in `JOBRADAR.md`
+- [x] D4: dieser Plan auf dem aktuellen Stand
+- [ ] Veröffentlichen (Push) und in der App prüfen
+
 ## 7. Risiken & Gegenmaßnahmen
 
 | Risiko | Gegenmaßnahme |
@@ -146,3 +170,11 @@ Jede Phase endet mit: lauffähiger Stand auf GitHub Pages + kurzer Review mit di
 ## 8. Offene Fragen
 
 Die Fragen aus Phase 0 sind beantwortet (s. Abschnitt 0). Neue offene Entscheidungen stehen in `CLAUDE.md`.
+
+## Abweichungen und Entscheidungen
+
+- **2026-12-11:** Der Master-Lebenslauf wird in der App gepflegt, mit einem Assistenten in 5 Schritten und eigenem Anthropic-Key pro Gerät (nicht im Sync). Einzelheiten: `README.md`.
+- **2026-12-23:** „Neu“ gilt 7 Tage ab dem ersten Fund. Gemerkte Treffer stehen nur noch unter „gemerkt“, damit „neu“ leer werden kann.
+- **2026-12-23:** Der Wochenstand zählt nach der letzten Änderung eines Treffers: letzte Woche gemerkt und diese Woche beworben zählt für diese Woche.
+- **2026-12-23:** Schreiben und Lesen über 1 MB mit einer 2-MB-Datei gegen GitHub geprüft (temporärer Branch im Daten-Repo, danach gelöscht).
+- **2026-12-23:** Die Optionen `seniority`, `adzuna`, `inApp` und `ats` in der Radar-Konfiguration haben keine Wirkung und bleiben vorerst stehen.
