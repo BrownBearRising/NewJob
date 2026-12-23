@@ -6,6 +6,7 @@ import { salutation } from './cv/letter';
 export const STATUS = ['Inbox', 'Vorbereitung', 'Versendet', 'Rückmeldung', 'Interview', 'Angebot', 'Abgelehnt', 'Zurückgezogen'] as const;
 export type Status = (typeof STATUS)[number];
 export const CLOSED: Status[] = ['Angebot', 'Abgelehnt', 'Zurückgezogen'];
+export const UNSENT: Status[] = ['Inbox', 'Vorbereitung']; // angelegt, aber noch nicht abgeschickt
 export const FOLLOW_UP_DAYS = 14;
 
 export interface HistoryItem { at: string; text: string }

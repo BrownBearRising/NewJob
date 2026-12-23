@@ -73,7 +73,7 @@ export function Inbox() {
   const mark = (j: Hit, state: Triage['state'], reason?: string) => save<Triage>('triage', toTriage(j, state, reason), 'triage-' + j.id);
 
   const apply = async (j: Hit) => {
-    await save<Job>('job', { title: j.title, company: j.company, url: j.url, location: j.location, status: 'Vorbereitung', description: j.description, source: j.source, score: j.score, ai: j.ai });
+    await save<Job>('job', { title: j.title, company: j.company, url: j.url, location: j.location, status: 'Vorbereitung', description: j.description, source: j.source ?? 'radar', score: j.score, ai: j.ai });
     await mark(j, 'beworben');
   };
   const discard = (j: Hit) => {

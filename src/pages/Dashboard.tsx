@@ -8,7 +8,7 @@ import { newNote, NOTES_ID, type CvNote } from '../cv/notes';
 
 export function Dashboard() {
   const jobs = useDocs<Job>('job');
-  const week = weekProgress(useDocs<Triage>('triage'));
+  const week = weekProgress(useDocs<Triage>('triage'), jobs);
   const [name, setName] = useState('');
   useEffect(() => {
     list<MasterCv>('cv-master').then((m) => setName(m[0]?.name ?? ''));
@@ -23,9 +23,15 @@ export function Dashboard() {
       <div class="card">
         <h2>Diese Woche</h2>
         <p>
-          <b>{week.marked}</b> von mind. {WEEK_GOAL.marked} markiert{week.marked >= WEEK_GOAL.marked && ' ✓'} · <b>{week.applied}</b> von mind. {WEEK_GOAL.applied} beworben{week.applied >= WEEK_GOAL.applied && ' ✓'}
+          <b>{week.marked}</b> von mind. {WEEK_GOAL.marked} markiert{week.marked >= WEEK_GOAL.marked && ' ✓'} · <b>{week.sent}</b> von mind. {WEEK_GOAL.sent} abgeschickt{week.sent >= WEEK_GOAL.sent && ' ✓'}
         </p>
-        <p class="muted">Radar-Treffer, die du seit Montag in der <a href="#/inbox">Inbox</a> auf „Merken“ oder „Bewerben“ gesetzt hast.</p>
+        <p class="muted">Radar-Treffer, die du seit Montag in der <a href="#/inbox">Inbox</a> auf „Merken“ oder „Bewerben“ gesetzt hast, und Bewerbungen daraus mit Status „Versendet“.</p>
+        {week.open.length > 0 && (
+          <>
+            <p><b>Angelegt, noch nicht abgeschickt ({week.open.length}):</b></p>
+            <ul>{week.open.map((j) => <li><a href={`#/cv?job=${j.id}`}>{j.company} – {j.title}</a></li>)}</ul>
+          </>
+        )}
       </div>
       <div class="card">
         <h2>Heute fällig ({dues.length})</h2>

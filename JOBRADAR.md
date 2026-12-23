@@ -94,7 +94,7 @@ radar/probe-candidates.json  # Firmenportale für die Probe (src/radar/probe.ts)
 - Kartenliste nach Score & Frische; Aktionen *Merken · Bewerben · Verwerfen (Grund)*, auf dem Handy per Wischen.
 - Filter: Quelle, Score, Remote, „nur Watchlist“.
 - „neu“ zeigt alle Treffer, die in den letzten 7 Tagen erstmals gefunden und noch nicht bearbeitet wurden. „gemerkt“ zeigt auch Treffer, deren Anzeige nicht mehr in der Inbox steht.
-- Die Übersicht zählt ab Montag, wie viele Treffer auf *Merken* oder *Bewerben* gesetzt wurden (Wochenziel aus `CLAUDE.md`).
+- Die Übersicht zählt ab Montag, wie viele Treffer auf *Merken* oder *Bewerben* gesetzt und wie viele Bewerbungen daraus abgeschickt wurden (Wochenziel aus `CLAUDE.md`), und listet Angelegtes, das noch nicht abgeschickt ist.
 - „Bewerben“ legt den Job im Tracker an (Volltext gesichert) und startet später Gap-Analyse/CV-Variante (Phase 4).
 - Radar-Einstellungen (Rollen, Orte, Blacklist, Watchlist, Gewichte) schreiben `radar/config.json`.
 
