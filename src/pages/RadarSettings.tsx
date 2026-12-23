@@ -160,12 +160,11 @@ export function RadarSettings() {
           <button class="ghost" disabled={!cfg.notify.ntfy.topic} onClick={testPush}>Test-Push senden</button>
         </div>
         <p class="muted">ntfy-App installieren (Android/iOS), „Thema abonnieren“ und genau dieses Topic eintragen. Push kommt bei neuen Treffern ab Score {cfg.scoring.thresholds.push}, max. {cfg.notify.ntfy.maxPerRun ?? 5} pro Lauf. Gesendet werden nur Titel, Firma, Ort und Link.</p>
-        <label class="inline"><input type="checkbox" checked={cfg.notify.email.enabled} onChange={(e) => up((c) => (c.notify.email.enabled = (e.target as HTMLInputElement).checked))} /> E-Mail</label>
         <label class="inline"><input type="checkbox" checked={cfg.ai.enabled} onChange={(e) => up((c) => (c.ai.enabled = (e.target as HTMLInputElement).checked))} /> KI-Bewertung der Top-{cfg.ai.topN}</label>
         <label>KI-Modell<select value={cfg.ai.model ?? 'claude-haiku-5-5'} onChange={(e) => up((c) => (c.ai.model = val(e)))}><option value="claude-haiku-5-5">Haiku 5.5 (günstig)</option><option value="claude-sonnet-5-5">Sonnet 5.5 (genauer, teurer)</option></select></label>
         <label>Hinweis für die KI (optional, z. B. „kein Reiseanteil über 20 %“)<textarea rows={2} value={cfg.ai.profileNote ?? ''} onInput={(e) => up((c) => (c.ai.profileNote = val(e)))} /></label>
         <label>Anteil KI am Gesamtscore (0–1)<input type="number" step="0.1" min="0" max="1" value={cfg.ai.weight ?? 0.4} onInput={(e) => up((c) => (c.ai.weight = +val(e)))} /></label>
-        <p class="muted">KI-Bewertung braucht das Secret <code>ANTHROPIC_API_KEY</code> im Daten-Repo, sonst wird sie übersprungen. Push/E-Mail sind noch nicht implementiert (Schalter werden gespeichert).</p>
+        <p class="muted">KI-Bewertung braucht das Secret <code>ANTHROPIC_API_KEY</code> im Daten-Repo, sonst wird sie übersprungen.</p>
       </div>
 
       {errs.length > 0 && <p class="error">{errs.join(' · ')}</p>}

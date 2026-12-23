@@ -30,6 +30,10 @@ describe('Tracker', () => {
     expect(ics).toContain('UID:interview-a@newjob');
     expect(ics.split('\r\n').every((l) => l.length <= 75)).toBe(true);
   });
+  it('ICS maskiert Semikolon und Komma', () => {
+    const ics = toIcs([{ ...withStatus({ ...j, title: 'Test; HiL, SiL' }, 'Versendet', '2026-12-02'), id: 'a' }]);
+    expect(ics).toContain('SUMMARY:Nachfassen: ACME – Test\\; HiL\\, SiL');
+  });
   it('Nachfass-Mail', () => {
     const m = followUpMail({ ...withStatus(j, 'Versendet', '2026-12-02'), contact: 'Frau Müller', contactEmail: 'm@acme.de' }, 'Max Muster');
     expect(m.body).toContain('Sehr geehrte Frau Müller,');

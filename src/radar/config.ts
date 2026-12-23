@@ -30,7 +30,7 @@ export interface RadarConfig {
     maxAgeDays: number;
     maxAgeDaysPortals?: number; // Karriereportale großer Firmen (Anzeigen laufen länger)
   };
-  notify: { inApp: boolean; ntfy: { enabled: boolean; topic: string; server?: string; maxPerRun?: number }; email: { enabled: boolean } };
+  notify: { inApp: boolean; ntfy: { enabled: boolean; topic: string; server?: string; maxPerRun?: number } };
   ai: { enabled: boolean; topN: number; model?: string; profileNote?: string; weight?: number };
 }
 

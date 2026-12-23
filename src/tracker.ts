@@ -66,7 +66,7 @@ export function due(j: Job, today = isoDay()): Due | undefined {
   return undefined;
 }
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 const fold = (line: string) => line.match(/.{1,73}/g)!.join('\r\n ');
 /** iCalendar mit Nachfass-Terminen (ganztägig) und Interviews (1 h). */
 export function toIcs(jobs: (Job & { id: string })[], stamp = new Date()): string {

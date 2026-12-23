@@ -126,9 +126,6 @@
     "ntfy": {
       "enabled": false,
       "topic": ""
-    },
-    "email": {
-      "enabled": false
     }
   },
   "ai": {

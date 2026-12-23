@@ -126,7 +126,7 @@ Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/conf
 | Region | München + 50 km, Hybrid erlaubt |
 | Gehalt | kein Mindestwert (0) – **weich**: fehlende Angabe wird nicht bestraft, nur bei genannter Unterschreitung |
 | Zielfirmen | keine; Karriere-Feeds werden automatisch erkannt |
-| Push | alle Kanäle vorbereitet (In-App, ntfy, E-Mail), nur ab Score ≥ 80 |
+| Push | über ntfy, nur ab Score ≥ 80 |
 | KI-Bewertung | ja, nur Top-15 (Stellentext + knappe Profilzusammenfassung) |
 | Ausgeschlossen | Praktikum, Werkstudent, Ausbildung, Abschlussarbeiten, Zeitarbeit |
 
@@ -144,11 +144,11 @@ Standardkonfiguration: `radar/config.default.json` (Validierung: `src/radar/conf
 | Firmenportale großer Arbeitgeber (Workday, SmartRecruiters, Sitemap + JSON-LD, Karriereseiten-Fallback z. B. SuccessFactors) mit Caches; je Zielfirma über das Feld `feed` in `radar/config.json` | ✅ |
 | Portal-Prüfung `src/radar/probe.ts` (Liste `radar/probe-candidates.json` im Daten-Repo, Ergebnis `radar/probe.json`) | ✅ |
 | Arbeitgeber-Klassifizierung (OEM, Konzern, Zulieferer, Dienstleister, Vermittler, Zeitarbeit) mit Bonus/Ausschluss je Typ, Filter in der Inbox | ✅ |
-| Workflow im privaten Daten-Repo (werktags stündlich, Wochenende 2×, + „Jetzt prüfen“) | ✅ |
+| Workflow im privaten Daten-Repo (geplant: werktags stündlich, Wochenende 2×, + „Jetzt prüfen“) | ✅ GitHub lässt die meisten geplanten Läufe aus: im Dezember 2026 liefen werktags 0–3 pro Tag |
 | Inbox + Radar-Einstellungen in der App | ✅ |
 | KI-Zweitbewertung der Top-Treffer (Standard: Haiku, Top 15, mit Cache; ohne API-Key übersprungen) | ✅ |
 | Push über ntfy (nur Titel, Firma, Score, Link) | ✅ |
-| E-Mail-Benachrichtigung | ⏳ nur in der Konfiguration vorbereitet |
+| E-Mail-Benachrichtigung | nicht umgesetzt (wirkungsloser Schalter am 2026-12-23 entfernt) |
 
 **Live-Ergebnis erster Lauf:** 437 Anzeigen Bundesagentur, 1.500 Arbeitnow, 266 aus Firmen-Feeds → 52 Treffer.
 **Grenze der Firmen-Feeds:** Von den Zielfirmen haben nur zwei einen öffentlichen Feed. Konzerne nutzen meist Workday/SuccessFactors oder eigene Portale; ihre Stellen kommen großteils über die Bundesagentur. Für diese Portale gibt es inzwischen eigene Adapter (siehe Tabelle). Eigene Karriere-URLs je Firma lassen sich im Radar-Editor eintragen („Name | URL“).
